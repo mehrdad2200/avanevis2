@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>آوانویس | تبدیل گفتار به متن، آفلاین</title>
+<meta name="description" content="تبدیل گفتار به متن، استوری‌ساز و زیرنویس‌گذار روی خود دستگاه">
+<meta name="theme-color" content="#07060f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preload" href="vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><div class="grid"></div></div>
+<canvas id="dust" aria-hidden="true"></canvas>
+<div class="spot" aria-hidden="true"></div>
+<div id="app">
+<header class="top">
+  <div class="brand">
+    <div class="logo"><b></b><b></b><b></b><b></b><b></b></div>
+    <div><strong data-en="Avanevis">آوانویس</strong><small id="net"></small></div>
+  </div>
+  <nav>
+    <a class="ic tg" href="https://t.me/favme" target="_blank" rel="noopener" title="کانال تلگرام" aria-label="کانال تلگرام" data-en-title="Telegram channel"><svg viewBox="0 0 24 24" class="fill"><path d="M21.900 4.3 18.600 19.800c-.25 1.100-.9 1.350-1.820.84l-5.020-3.700-2.420 2.330c-.27.27-.5.5-1.010.5l.36-5.120 9.320-8.420c.4-.36-.09-.56-.63-.2L5.860 13.280.9 11.730c-1.08-.34-1.1-1.08.22-1.600L20.500 2.660c.9-.33 1.690.2 1.400 1.640Z"/></svg></a>
+    <a class="ic" href="https://github.com/mehrdad2200" target="_blank" rel="noopener" title="گیت‌هاب من" aria-label="گیت‌هاب من" data-en-title="My GitHub"><svg viewBox="0 0 24 24" class="fill"><path d="M12 .5A11.5 11.5 0 0 0 8.4 22.9c.6.1.8-.25.8-.56v-2c-3.2.7-3.9-1.36-3.9-1.36-.52-1.34-1.28-1.700-1.28-1.700-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.190 1.77 1.190 1.030 1.77 2.7 1.260 3.36.96.1-.75.4-1.260.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.260.45-2.29 1.190-3.10-.12-.29-.52-1.47.11-3.05 0 0 .97-.31 3.180 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.170-1.18 3.170-1.18.63 1.58.23 2.76.11 3.05.74.81 1.190 1.84 1.190 3.10 0 4.43-2.7 5.4-5.27 5.69.41.36.78 1.06.78 2.140v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
+    <button class="ic" id="installBtn" title="نصب برنامه" aria-label="نصب برنامه" data-en-title="Install app"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg></button>
+    <button class="ic" id="libBtn" title="کتابخانه" aria-label="کتابخانه" data-en-title="Library"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button>
+    <button class="ic" id="modelsBtn" title="مدل‌ها" aria-label="مدل‌ها" data-en-title="Models"><svg viewBox="0 0 24 24"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg></button>
+    <button class="ic" id="themeBtn" title="روشن / تیره" aria-label="روشن / تیره" data-en-title="Light / dark"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg></button>
+    <button class="ic" id="setBtn" title="تنظیمات" aria-label="تنظیمات" data-en-title="Settings"><svg viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M16 4v4M10 10v4M18 16v4"/></svg></button>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <h1><span data-en="Speak,">حرف بزن،</span> <span class="grad" data-en="it is written">نوشته می‌شود</span></h1>
+    <p data-en="Speech to text, story maker and subtitles, all on your device.">تشخیص گفتار، استوری‌ساز و زیرنویس‌گذار؛ همه روی خود دستگاه.</p>
+  </section>
+  <div class="langs">
+    <button class="chip" data-lang="fa" data-en="Persian">فارسی</button>
+    <button class="chip" data-lang="en" data-en="English">انگلیسی</button>
+    <button class="chip" data-lang="auto" data-en="Auto detect">تشخیص خودکار</button>
+    <button class="chip" id="langBtn"><span id="langLabel"></span> ▾</button>
+  </div>
+  <section class="stage">
+    <div class="orbwrap" id="orbwrap">
+      <canvas id="viz" width="600" height="600" aria-hidden="true"></canvas>
+      <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+      <button class="orb" id="mic" disabled aria-label="ضبط" data-en-title="Record">
+        <svg class="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="3"/></svg>
+      </button>
+    </div>
+    <div id="timer" class="timer" dir="ltr">00:00</div>
+    <div id="recbar" class="row" hidden><button class="act" id="pause"></button></div>
+    <div id="status" class="status" role="status"></div>
+    <div id="dl" class="dl" hidden><div class="dltop"><span id="dlText"></span><span id="dlNum" dir="ltr"></span></div><div class="bar"><i id="dlBar"></i></div></div>
+    <div class="row"><button class="act danger" id="cancel" hidden data-en="✕ Cancel">✕ لغو تبدیل</button><button class="act " id="sys" data-en="🖥 Record system audio">🖥 ضبط صدای سیستم</button></div>
+    <label class="drop" id="drop">
+      <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      <span><b data-en="Add music, audio or video">آهنگ، صدا یا فیلم اضافه کن</b><small data-en="One or many; choose or drop them here">چند فایل هم می‌شود؛ انتخاب کن یا اینجا رها کن</small></span>
+      <input type="file" id="file" accept="audio/*,video/*" multiple disabled>
+    </label>
+  </section>
+  <div class="toolbar">
+    <button class="tool wide" id="cineBtn" data-en-title="Film player"><i>🍿</i><span data-en="Film player with soft subtitles">پخش فیلم با زیرنویس</span></button><button class="tool" id="storyBtn" title="استوری‌ساز" data-en-title="Story maker"><i>✨</i><span data-en="Story maker">استوری‌ساز</span></button>
+    <button class="tool" id="subBtn" title="زیرنویس فیلم" data-en-title="Video subtitles"><i>🎬</i><span data-en="Video subtitles">زیرنویس فیلم</span></button>
+    <button class="tool" id="linesBtn" title="ویرایش زیرنویس" data-en-title="Subtitle lines"><i>⏱</i><span data-en="Subtitle lines">ویرایش زیرنویس</span></button>
+    <button class="tool" id="exportBtn" title="خروجی" data-en-title="Export"><i>📤</i><span data-en="Export">خروجی</span></button>
+    <button class="tool" id="smart" title="هوشمند" data-en-title="Smart tools"><i>🧠</i><span data-en="Smart tools">هوشمند</span></button>
+    <button class="tool" id="learnBtn" title="یادگیری" data-en-title="Learn"><i>🎓</i><span data-en="Learn">یادگیری</span></button>
+  </div>
+  <section class="card" id="card">
+    <div id="meta" class="meta"></div>
+    <input id="title" class="title" dir="auto" aria-label="title" hidden>
+    <div id="player" class="player" hidden>
+      <video id="media" playsinline preload="auto"></video>
+      <canvas id="wave" tabindex="0" role="slider" aria-label="seek"></canvas>
+      <div class="times" dir="ltr"><span id="tNow">00:00</span><span id="tAll">00:00</span></div>
+      <div class="transport" dir="ltr">
+        <button class="pb" id="prevS" title="جمله‌ی قبل" aria-label="جمله‌ی قبل" data-en-title="Previous sentence">⏮</button>
+        <button class="pb" data-skip="-10">−10</button><button class="pb" data-skip="-5">−5</button>
+        <button class="pb play" id="play" aria-label="play">▶</button>
+        <button class="pb" data-skip="5">+5</button><button class="pb" data-skip="10">+10</button>
+        <button class="pb" id="nextS" title="جمله‌ی بعد" aria-label="جمله‌ی بعد" data-en-title="Next sentence">⏭</button>
+      </div>
+      <details class="more"><summary data-en="More controls">کنترل‌های بیشتر</summary>
+        <div class="row">
+          <label><span data-en="Speed">سرعت</span><select id="rate" dir="ltr"></select></label>
+          <label><span data-en="Volume">صدا</span><input type="range" id="vol" dir="ltr" min="0" max="1" step="0.05" value="1"></label>
+          <label><span data-en="Boost">تقویت</span><select id="boost" dir="ltr"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+        </div>
+        <div class="row">
+          <button class="act " id="clean" data-en="🧹 Reduce noise">🧹 کاهش نویز</button><button class="act " id="skipSil" data-en="⏩ Skip silence">⏩ رد کردن سکوت</button><button class="act " id="loopS" data-en="🔂 Repeat sentence">🔂 تکرار جمله</button>
+          <button class="act " id="setA" data-en="A start">A شروع</button><button class="act " id="setB" data-en="B end">B پایان</button><button class="act " id="noAB" data-en="Clear A-B">حذف A-B</button><button class="act " id="cut" data-en="✂️ Cut A-B">✂️ برش A-B</button><button class="act " id="mark" data-en="🔖 Bookmark">🔖 نشانک</button>
+        </div>
+      </details>
+      <div id="marks" class="marks"></div>
+    </div>
+    <div class="cardhead">
+      <h2 data-en="Text">متن</h2><span id="count" class="count"></span>
+      <div class="tools">
+        <button class="pb" id="edit" title="ویرایش متن" aria-label="ویرایش متن" data-en-title="Edit text">✏️</button><button class="pb" id="undo" title="برگشت" aria-label="برگشت" data-en-title="Undo">↶</button><button class="pb" id="redo" title="تکرار" aria-label="تکرار" data-en-title="Redo">↷</button><button class="pb" id="find" title="جستجو و جایگزینی" aria-label="جستجو و جایگزینی" data-en-title="Find and replace">🔍</button>
+        <button class="pb" id="fix" title="اصلاح نیم‌فاصله و حروف" aria-label="اصلاح نیم‌فاصله و حروف" data-en-title="Fix Persian spacing">نیم</button><button class="pb" id="gloss" title="واژه‌نامه" aria-label="واژه‌نامه" data-en-title="Glossary">📚</button><button class="pb" id="vocabMode" title="افزودن لغت" aria-label="افزودن لغت" data-en-title="Add words">📖</button>
+        <button class="pb" id="smaller" title="قلم کوچک‌تر" aria-label="قلم کوچک‌تر" data-en-title="Smaller text" dir="ltr">A−</button><button class="pb" id="bigger" title="قلم بزرگ‌تر" aria-label="قلم بزرگ‌تر" data-en-title="Larger text" dir="ltr">A+</button><button class="pb" id="full" title="تمام‌صفحه" aria-label="تمام‌صفحه" data-en-title="Full screen">⛶</button>
+      </div>
+    </div>
+    <div id="out"></div>
+    <div class="actions">
+      <button class="act primary" id="copy" data-en="Copy text">کپی متن</button><button class="act " id="share" data-en="Share">اشتراک‌گذاری</button><button class="act danger" id="clear" data-en="Close project">بستن پروژه</button>
+    </div>
+  </section>
+  <footer>
+    <div class="links">
+      <a href="https://t.me/favme" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" class="fill"><path d="M21.900 4.3 18.600 19.800c-.25 1.100-.9 1.350-1.820.84l-5.020-3.700-2.420 2.330c-.27.27-.5.5-1.010.5l.36-5.120 9.320-8.420c.4-.36-.09-.56-.63-.2L5.860 13.280.9 11.730c-1.08-.34-1.1-1.08.22-1.600L20.500 2.660c.9-.33 1.690.2 1.400 1.640Z"/></svg><span><b data-en="My Telegram channel">کانال تلگرام من</b><small dir="ltr">t.me/favme</small></span></a>
+      <a href="https://github.com/mehrdad2200" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" class="fill"><path d="M12 .5A11.5 11.5 0 0 0 8.4 22.9c.6.1.8-.25.8-.56v-2c-3.2.7-3.9-1.36-3.9-1.36-.52-1.34-1.28-1.700-1.28-1.700-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.190 1.77 1.190 1.030 1.77 2.7 1.260 3.36.96.1-.75.4-1.260.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.260.45-2.29 1.190-3.10-.12-.29-.52-1.47.11-3.05 0 0 .97-.31 3.180 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.170-1.18 3.170-1.18.63 1.58.23 2.76.11 3.05.74.81 1.190 1.84 1.190 3.10 0 4.43-2.7 5.4-5.27 5.69.41.36.78 1.06.78 2.140v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg><span><b data-en="My GitHub">گیت‌هاب من</b><small dir="ltr">mehrdad2200</small></span></a>
+    </div>
+    <p><span data-en="Built on">ساخته‌شده بر پایه‌ی</span> <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">tinyasr</a> (dkaraush) · <a href="LICENSE" target="_blank">GPL-3.0</a> · <a href="https://github.com/mehrdad2200/avanevis" target="_blank" rel="noopener" data-en="Source">کد منبع</a></p>
+  </footer>
+</main>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<script src="core.js"></script>
+<script src="models.js"></script>
+<script src="id3.js"></script>
+<script src="app.js"></script>
+<script src="player.js"></script>
+<script src="doc.js"></script>
+<script src="export.js"></script>
+<script src="tools.js"></script>
+<script src="studio.js"></script>
+<script src="learn.js"></script>
+<script src="cinema.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
