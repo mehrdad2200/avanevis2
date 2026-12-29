@@ -78,7 +78,7 @@ const Player = (() => {
   }
   function marks() {
     const box = $("marks"); if (!box) return;
-    box.innerHTML = (Doc.project?.marks || []).map((m, i) => `<span class="mark"><button data-t="${m.t}">🔖 ${mmss(m.t)} ${esc(m.note)}</button><button data-del="${i}" aria-label="delete">×</button></span>`).join("");
+    box.innerHTML = (Doc.project?.marks || []).map((m, i) => `<span class="mark"><button data-t="${m.t}">${ic("bookmark")} ${mmss(m.t)} ${esc(m.note)}</button><button data-del="${i}" aria-label="delete">×</button></span>`).join("");
   }
   function addMark() {
     if (!Doc.project || !url) return toast(L("اول فایلی باز کن", "Open a file first"));
@@ -117,7 +117,7 @@ const Player = (() => {
     c.addEventListener("pointerup", () => dragging = false); c.addEventListener("pointercancel", () => dragging = false);
     c.addEventListener("keydown", e => { if (e.key === "ArrowRight") skip(5); else if (e.key === "ArrowLeft") skip(-5); else return; e.preventDefault(); });
     el.addEventListener("timeupdate", tick);
-    for (const ev of ["play", "pause", "ended"]) el.addEventListener(ev, () => { $("play").textContent = el.paused ? "▶" : "❚❚"; if (ev === "pause" && Doc.project) { Doc.project.pos = el.currentTime; Doc.save(); } });
+    for (const ev of ["play", "pause", "ended"]) el.addEventListener(ev, () => { $("play").innerHTML = ic(el.paused ? "play" : "pause"); if (ev === "pause" && Doc.project) { Doc.project.pos = el.currentTime; Doc.save(); } });
     el.addEventListener("seeked", draw);
     addEventListener("resize", draw);
     $("play").onclick = toggle;

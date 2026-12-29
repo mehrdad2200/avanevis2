@@ -108,9 +108,9 @@ const Export = (() => {
   function menu() {
     const items = [["txt", L("فایل متنی", "Text file")], ["docx", "Word"], ["pdf", "PDF"], ["srt", "SRT"], ["vtt", "VTT"], ["post", L("پست تلگرامی", "Telegram post")], ["tg", L("ارسال به تلگرام", "Send to Telegram")],
       ["quote", L("تصویر نقل‌قول", "Quote image")], ["audio", L("ذخیره‌ی فایل صدا / ویدیو", "Save audio / video file")]];
-    const b = sheet(L("خروجی گرفتن", "Export"), `<div class="tiles">${items.map(([k, n]) => `<button class="act" data-k="${k}">${n}</button>`).join("")}</div>`);
+    const b = sheet(L("خروجی گرفتن", "Export"), `<div class="tiles">${items.map(([k, n]) => `<button class="act" data-k="${k}">${ic({ txt: "text", docx: "text", pdf: "book", srt: "cc", vtt: "cc", post: "tg", tg: "tg", quote: "image", audio: "download" }[k])}<span>${n}</span></button>`).join("")}</div>`);
     b.onclick = async e => {
-      const k = e.target.dataset.k; if (!k) return;
+      const k = e.target.closest("[data-k]")?.dataset.k; if (!k) return;
       if (k === "audio") return Doc.project?.media ? download(Doc.project.media, Doc.project.mediaName) : toast(L("فایلی نیست", "No file"));
       if (!need()) return;
       if (k === "txt") download(new Blob(["\ufeff" + plain()], { type: "text/plain;charset=utf-8" }), fname("txt"));

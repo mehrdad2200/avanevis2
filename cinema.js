@@ -56,13 +56,19 @@ const Cinema = (() => {
     const lang = chosen === "auto" ? await detectLang(pcm) : chosen;
     if (my !== token) return;
     info(L("آماده‌سازی زیرنویس…", "Preparing subtitles…"));
+    let t0 = 0;
     const r = await transcribePcm(pcm, lang, file.name, {
       words: w => { if (my === token) { words = w; cues = toCues(w); show(); } },
-      pct: p => { if (my === token) info(L("ساخت زیرنویس ", "Making subtitles ") + num(Math.round(100 * p)) + "%"); },
+      pct: p => {
+        if (my !== token) return;
+        t0 ||= performance.now();
+        const passed = (performance.now() - t0) / 1000;
+        info(L("ساخت زیرنویس ", "Making subtitles ") + num(Math.round(100 * p)) + L("٪", "%") + " · " + L("گذشته ", "elapsed ") + mmss(passed) + (p > .03 && passed > .8 ? " · " + L("مانده ", "left ") + mmss(Math.ceil(passed * (1 - p) / p)) : ""));
+      },
     });
     if (my !== token) return;
     words = r.words; cues = toCues(words); show(); setBusy(false); $("dl").hidden = true;
-    info(cues.length ? L("زیرنویس کامل شد ✅", "Subtitles complete ✅") : L("گفتاری پیدا نشد", "No speech found"));
+    info(cues.length ? L("زیرنویس کامل شد", "Subtitles complete") : L("گفتاری پیدا نشد", "No speech found"));
   }
 
   /* ---------- "live" ---------- */
@@ -129,7 +135,7 @@ const Cinema = (() => {
     const old = q("video"); v = document.createElement("video"); v.playsInline = true; old.replaceWith(v);
     for (const e of ["timeupdate", "seeked", "loadedmetadata"]) v.addEventListener(e, show);
     v.addEventListener("seeked", () => { if (live?.cinema) live.restart(); });
-    for (const e of ["play", "pause"]) v.addEventListener(e, () => { if (!box) return; q(".cine-play").textContent = v.paused ? "▶" : "❚❚"; if (!v.paused) graph?.resume(); });
+    for (const e of ["play", "pause"]) v.addEventListener(e, () => { if (!box) return; q(".cine-play").innerHTML = ic(v.paused ? "play" : "pause"); if (!v.paused) graph?.resume(); });
     v.addEventListener("click", toggle);
     v.addEventListener("error", () => info(L("مرورگر این قالب فیلم را پخش نمی‌کند (MP4 را امتحان کن)", "This browser cannot play this format (try MP4)")));
     v.src = url; v.playbackRate = +q(".cine-rate").value; q(".cine-rate").disabled = false;
@@ -179,13 +185,13 @@ const Cinema = (() => {
     if (box) return;
     box = document.createElement("div"); box.className = "cinema";
     const s = store.json("cine", { size: 5, color: "#ffffff", bg: 0.45, pos: 8 });
-    box.innerHTML = `<div class="cine-top"><button class="pb cine-x" aria-label="close">✕</button><span class="cine-name" dir="auto"></span><span class="cine-info"></span></div>
+    box.innerHTML = `<div class="cine-top"><button class="pb cine-x" aria-label="close">${ic("x")}</button><span class="cine-name" dir="auto"></span><span class="cine-info"></span></div>
       <div class="cine-stage"><video playsinline></video><div class="cine-sub"><span dir="auto" hidden></span></div>
-        <label class="cine-drop"><b>🎬 ${L("فیلم را اینجا رها کن", "Drop a film here")}</b><small>${L("یا بزن و انتخاب کن · فایل SRT / VTT هم قبول است", "or tap to choose · SRT / VTT files work too")}</small><input type="file" accept="video/*,audio/*,.mkv,.srt,.vtt" hidden></label></div>
+        <label class="cine-drop"><b>${ic("film")} ${L("فیلم را اینجا رها کن", "Drop a film here")}</b><small>${L("یا بزن و انتخاب کن · فایل SRT / VTT هم قبول است", "or tap to choose · SRT / VTT files work too")}</small><input type="file" accept="video/*,audio/*,.mkv,.srt,.vtt" hidden></label></div>
       <div class="cine-bar" dir="ltr"><input type="range" class="cine-seek" min="0" step="0.1" value="0">
-        <div class="row"><button class="pb" data-s="-10">−10</button><button class="pb play cine-play">▶</button><button class="pb" data-s="10">+10</button><span class="cine-time"></span>
+        <div class="row"><button class="pb" data-s="-10">−10</button><button class="pb play cine-play">${ic("play")}</button><button class="pb" data-s="10">+10</button><span class="cine-time"></span>
           <select class="cine-rate">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(r => `<option value="${r}"${r === 1 ? " selected" : ""}>${r}×</option>`).join("")}</select>
-          <button class="pb on cine-cc">CC</button><button class="pb cine-full">⛶</button></div></div>
+          <button class="pb on cine-cc">CC</button><button class="pb cine-full">${ic("expand")}</button></div></div>
       <details class="cine-more"><summary>${L("تنظیم زیرنویس", "Subtitle settings")}</summary><div class="row">
         <label>${L("اندازه", "Size")}<input type="range" data-k="size" min="3" max="11" step="0.5" value="${s.size}"></label>
         <label>${L("رنگ", "Colour")}<input type="color" data-k="color" value="${s.color}"></label>

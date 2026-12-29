@@ -73,8 +73,8 @@ const Doc = (() => {
   function open(project) {
     if (p && saveT) { clearTimeout(saveT); persist(); }
     p = project; undo = []; redo = []; now = null;
-    Player.load(p); render(); $("title").value = p?.title || ""; $("title").hidden = !p;
-    $("meta").innerHTML = p && (p.meta?.title || p.cover) ? `${p.cover ? `<img alt="" src="${URL.createObjectURL(p.cover)}">` : "<span class=disc>🎵</span>"}<div><b>${esc(p.meta.title || p.title)}</b><small>${esc([p.meta.artist, p.meta.album, p.meta.year].filter(Boolean).join(" · "))}</small>${p.meta.lyrics ? `<button class="act" id="useLyrics">${L("استفاده از متن ترانه‌ی داخل فایل", "Use the lyrics stored in the file")}</button>` : ""}</div>` : "";
+    Player.load(p); render(); document.body.classList.toggle("has-doc", !!p); if (p && window.appReady) go("text"); $("title").value = p?.title || ""; $("title").hidden = !p;
+    $("meta").innerHTML = p && (p.meta?.title || p.cover) ? `${p.cover ? `<img alt="" src="${URL.createObjectURL(p.cover)}">` : `<span class=disc>${ic("music")}</span>`}<div><b>${esc(p.meta.title || p.title)}</b><small>${esc([p.meta.artist, p.meta.album, p.meta.year].filter(Boolean).join(" · "))}</small>${p.meta.lyrics ? `<button class="act" id="useLyrics">${L("استفاده از متن ترانه‌ی داخل فایل", "Use the lyrics stored in the file")}</button>` : ""}</div>` : "";
     if ($("useLyrics")) $("useLyrics").onclick = () => {
       const lines = p.meta.lyrics.split(/[\r\n]+/).map(x => x.trim()).filter(Boolean), step = p.dur / (lines.length || 1);
       change(() => p.segments = lines.map((t, i) => { const s = { id: uid(), start: i * step, end: (i + 1) * step, words: [{ t, s: i * step, e: (i + 1) * step }], text: "", para: false, hl: false }; setText(s, t); return s; }));
@@ -99,7 +99,7 @@ const Doc = (() => {
     out.innerHTML = segs.map((s, i) => `<div class="seg${s.hl ? " hl" : ""}${s.para ? " para" : ""}" data-i="${i}">
       ${stamps ? `<button class="ts" data-a="play">${mmss(s.start)}</button>` : ""}
       <p class="sx" dir="auto" ${editing ? 'contenteditable="plaintext-only"' : ""}>${editing ? esc(s.text) : s.words.map((w, k) => (k && !w.j ? " " : "") + `<span class="w" data-s="${w.s.toFixed(2)}">${esc(w.t).replace(/\n/g, "<br>")}</span>`).join("")}</p>
-      <div class="segtools"><button data-a="hl" title="${L("مهم", "Highlight")}">⭐</button><button data-a="rep" title="${L("تکرار جمله", "Repeat sentence")}">🔁</button><button data-a="copy" title="${L("کپی", "Copy")}">📋</button><button data-a="story" title="${L("استوری", "Story")}">🖼</button><button data-a="say" title="${L("خواندن", "Read aloud")}">🔊</button><button data-a="del" title="${L("حذف", "Delete")}">🗑</button></div></div>`).join("");
+      <div class="segtools"><button data-a="hl" title="${L("مهم", "Highlight")}">${ic("star")}</button><button data-a="rep" title="${L("تکرار جمله", "Repeat sentence")}">${ic("repeat")}</button><button data-a="copy" title="${L("کپی", "Copy")}">${ic("copy")}</button><button data-a="story" title="${L("استوری", "Story")}">${ic("image")}</button><button data-a="say" title="${L("خواندن", "Read aloud")}">${ic("volume")}</button><button data-a="del" title="${L("حذف", "Delete")}">${ic("trash")}</button></div></div>`).join("");
     now = null;
   }
   function follow(t) {

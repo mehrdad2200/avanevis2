@@ -8,7 +8,11 @@
     $$("[data-en-title]").forEach(e => { e.title = e.dataset.enTitle; e.setAttribute("aria-label", e.dataset.enTitle); });
     document.title = "Avanevis | offline speech to text";
   }
-  Player.init(); Doc.init(); Tools.theme();
+  paintIcons(); Player.init(); Doc.init(); Tools.theme();
+  $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  go("home");
+  $("pron").onclick = Learn.pronounce; $("clozeBtn").onclick = Learn.cloze; $("noteBtn").onclick = Learn.notebook;
+  $("libBtn2").onclick = () => Tools.library(); $("libBtn3").onclick = () => Tools.library(); $("langBtn2").onclick = () => Tools.languages();
 
   $("mic").onclick = () => live ? stopMic() : startMic();
   $("pause").onclick = togglePause;
@@ -23,7 +27,7 @@
 
   $$(".chip[data-lang]").forEach(c => c.onclick = () => setChoice(c.dataset.lang));
   const on = { cineBtn: Cinema.open, langBtn: Tools.languages, libBtn: Tools.library, modelsBtn: Tools.models, setBtn: Tools.settings, find: () => Tools.find(), fix: Tools.fixPersian, gloss: Tools.glossary, smart: Tools.smart,
-    exportBtn: Export.menu, storyBtn: () => Studio.story(null, Player.el.currentTime || 0), subBtn: Studio.subtitles, linesBtn: () => Studio.lines(Player.el.currentTime), learnBtn: Learn.menu };
+    exportBtn: Export.menu, exportBtn2: Export.menu, storyBtn: () => Studio.story(null, Player.el.currentTime || 0), subBtn: Studio.subtitles, linesBtn: () => Studio.lines(Player.el.currentTime) };
   for (const [id, f] of Object.entries(on)) $(id).onclick = () => f();
   $("themeBtn").onclick = () => { store.set("theme", document.documentElement.dataset.theme === "light" ? "dark" : "light"); Tools.theme(); };
   $("copy").onclick = () => Export.need() && copyText(Doc.text());
@@ -33,7 +37,7 @@
   let fs = +store.get("fs", "17");
   const font = n => { fs = clamp(n, 14, 34); $("out").style.setProperty("--fs", fs + "px"); store.set("fs", fs); };
   font(fs); $("bigger").onclick = () => font(fs + 2); $("smaller").onclick = () => font(fs - 2);
-  const full = v => { $("card").classList.toggle("full", v); document.body.classList.toggle("noscroll", v); $("full").textContent = v ? "✕" : "⛶"; };
+  const full = v => { $("card").classList.toggle("full", v); document.body.classList.toggle("noscroll", v); $("full").innerHTML = ic(v ? "x" : "expand"); };
   $("full").onclick = () => full(!$("card").classList.contains("full"));
 
   addEventListener("keydown", e => {
@@ -57,12 +61,12 @@
   addEventListener("pagehide", () => Doc.project && Doc.persist());
   addEventListener("beforeunload", e => { if (live || working) e.preventDefault(); });
 
-  /* orb waveform and floating light particles */
+  /* orb waveform */
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let smooth = 0;
-  const dust = $("dust"), dg = dust.getContext("2d"), P = Array.from({ length: 45 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + .5, v: Math.random() * .0004 + .00008 }));
   function draw(t) {
     requestAnimationFrame(draw);
+    if (document.body.dataset.view !== "home") return;
     const c = $("viz"), g = c.getContext("2d"), R = c.width / 2, N = 72;
     smooth += (level - smooth) * 0.2; level *= 0.94;
     $("orbwrap").style.setProperty("--lvl", smooth.toFixed(3));
@@ -70,20 +74,14 @@
     g.save(); g.translate(R, R); g.lineCap = "round"; g.lineWidth = 5;
     for (let i = 0; i < N; i++) {
       const wave = reduce ? 0.5 : (Math.sin(i * 0.55 + t / 260) + Math.sin(i * 0.23 - t / 410) + 2) / 4;
-      const len = 5 + wave * (9 + smooth * 105), r = R * 0.52;
+      const len = 4 + wave * (7 + smooth * 105), r = R * 0.56;
       g.save(); g.rotate(i / N * Math.PI * 2);
-      g.strokeStyle = `hsla(${live ? 340 + wave * 35 : 255 + Math.sin(i / N * Math.PI * 2 + t / 1500) * 65}, 95%, 66%, ${0.3 + wave * 0.6})`;
+      g.strokeStyle = `hsla(${358 + Math.sin(i / N * Math.PI * 2 + t / 1500) * 30}, 80%, 52%, ${(live ? .35 : .14) + wave * (live ? .6 : .3)})`;
       g.beginPath(); g.moveTo(0, -r); g.lineTo(0, -r - len); g.stroke(); g.restore();
     }
     g.restore();
-    if (dust.width !== innerWidth || dust.height !== innerHeight) { dust.width = innerWidth; dust.height = innerHeight; }
-    dg.clearRect(0, 0, dust.width, dust.height);
-    if (reduce || store.get("fx", "1") !== "1") return;
-    dg.fillStyle = document.documentElement.dataset.theme === "light" ? "#7c3aed" : "#ddd6fe";
-    for (const p of P) { p.y -= p.v; if (p.y < 0) p.y = 1; dg.globalAlpha = .15 + .35 * Math.abs(Math.sin(t / 900 + p.x * 20)); dg.beginPath(); dg.arc(p.x * dust.width, p.y * dust.height, p.r, 0, 7); dg.fill(); }
   }
   requestAnimationFrame(draw);
-  addEventListener("pointermove", e => { if (e.pointerType === "mouse") { const s = document.querySelector(".spot").style; s.setProperty("--mx", e.clientX + "px"); s.setProperty("--my", e.clientY + "px"); } });
   const net = () => $("net").textContent = navigator.onLine ? L("روی دستگاه تو", "On your device") : L("حالت آفلاین", "Offline");
   addEventListener("online", net); addEventListener("offline", net);
 
@@ -91,7 +89,7 @@
   let prompt_ = null;
   if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("installBtn").hidden = true;
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt_ = e; });
-  addEventListener("appinstalled", () => { $("installBtn").hidden = true; toast(L("نصب شد 🎉", "Installed 🎉")); });
+  addEventListener("appinstalled", () => { $("installBtn").hidden = true; toast(L("نصب شد", "Installed")); });
   $("installBtn").onclick = async () => {
     if (prompt_) { prompt_.prompt(); await prompt_.userChoice; prompt_ = null; return; }
     sheet(L("نصب آوانویس", "Install Avanevis"), `<p><b>${L("اندروید (کروم)", "Android (Chrome)")}:</b> ${L("منوی ⋮ و بعد «Install app»", "⋮ menu, then “Install app”")}</p><p><b>${L("آیفون (Safari)", "iPhone (Safari)")}:</b> ${L("دکمه‌ی Share و بعد «Add to Home Screen»", "Share, then “Add to Home Screen”")}</p><p><b>${L("کامپیوتر", "Computer")}:</b> ${L("آیکون نصب کنار نوار آدرس", "The install icon in the address bar")}</p>`);
@@ -137,6 +135,6 @@
     if (location.search) history.replaceState(null, "", location.pathname);
     if (files.length) addFiles(files);
   }
-  restoreLast().catch(console.warn);
+  restoreLast().catch(console.warn).finally(() => window.appReady = true);
   boot().then(takeShared).catch(err => status(L("راه‌اندازی نشد: ", "Could not start: ") + err.message));
 })();

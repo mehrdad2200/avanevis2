@@ -54,27 +54,45 @@ const Studio = (() => {
   /* ---------- recording a canvas (with the player's sound) into a video ---------- */
   const mime = () => ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find(m => window.MediaRecorder?.isTypeSupported(m));
   let recorder = null;
-  async function record(canvas, start, end, draw, onDone, onPct) {
+  async function record(canvas, start, end, draw, onDone) {
     const type = mime();
     if (!type || !canvas.captureStream) return toast(L("این مرورگر ساخت ویدیو ندارد؛ کروم را امتحان کن", "This browser cannot make videos; try Chrome"));
     const el = Player.el, graph = Player.audioGraph();
     el.pause(); el.playbackRate = 1;
     if (Math.abs(el.currentTime - start) > 0.05) { el.currentTime = start; await new Promise(r => el.addEventListener("seeked", r, { once: true })); }
     const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...graph.tap.stream.getAudioTracks()]);
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 }), parts = [];
-    let raf = 0, stopped = false;
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 }), parts = [], ext = type.startsWith("video/mp4") ? "mp4" : "webm";
+    let raf = 0, stopped = false, bytes = 0;
+    const len = end - start, began = performance.now();
+    const box = document.createElement("div"); box.className = "result";
+    box.innerHTML = `<div class="panel"><canvas class="mini"></canvas><div class="meter"></div><p class="hint">${L("خروجی هم‌زمان با پخش ساخته می‌شود؛ صفحه را باز و روشن نگه دار.", "The video is recorded as it plays; keep this page open.")}</p><button class="act danger">${ic("x")}${L("لغو ساخت", "Cancel")}</button></div>`;
+    document.body.append(box);
+    const mini = box.querySelector(".mini"), mg = mini.getContext("2d"), m = meter(box.querySelector(".meter"));
+    mini.width = 360; mini.height = Math.round(360 * canvas.height / canvas.width);
+    let wake = null;
+    navigator.wakeLock?.request("screen").then(w => stopped ? w.release() : wake = w).catch(() => {});
     const finish = cancel => {
       if (stopped) return;
-      stopped = true; cancelAnimationFrame(raf); el.pause(); recorder = null;
-      rec.onstop = () => { if (!cancel) onDone(new Blob(parts, { type: type.split(";")[0] }), type.startsWith("video/mp4") ? "mp4" : "webm"); else onDone(null); };
+      stopped = true; cancelAnimationFrame(raf); el.pause(); recorder = null; m.stop(); box.remove(); wake?.release();
+      rec.onstop = () => { if (!cancel) onDone(new Blob(parts, { type: type.split(";")[0] }), ext, { len, width: canvas.width, height: canvas.height, took: (performance.now() - began) / 1000 }); else onDone(null); };
       rec.stop();
     };
-    const loop = () => { draw(el.currentTime); onPct(clamp((el.currentTime - start) / (end - start), 0, 1)); if (el.currentTime >= end || el.ended) finish(false); else raf = requestAnimationFrame(loop); };
-    rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    box.querySelector("button").onclick = () => finish(true);
+    const loop = () => {
+      draw(el.currentTime);
+      const done = clamp(el.currentTime - start, 0, len);
+      mg.drawImage(canvas, 0, 0, mini.width, mini.height);
+      m.set({ phase: "export", title: L("در حال ساخت ویدیو", "Exporting video"), k: done / len, left: len - done,
+        rows: [[L("ساخته شده", "Done"), mmss(done) + " / " + mmss(len)],
+          ...(bytes ? [[L("حجم فعلی", "Size so far"), size(bytes)], [L("حجم تقریبی نهایی", "Final size (est.)"), done > 2 ? size(bytes / done * len) : "…"]] : []), [L("کیفیت", "Resolution"), canvas.width + "×" + canvas.height],
+          [L("قالب", "Format"), ext.toUpperCase()], [L("فریم", "Frame rate"), "30 fps"]] });
+      if (el.currentTime >= end || el.ended) finish(false); else raf = requestAnimationFrame(loop);
+    };
+    rec.ondataavailable = e => { if (e.data.size) { parts.push(e.data); bytes += e.data.size; } };
     recorder = finish;
     draw(start); rec.start(500);
     await el.play().catch(() => finish(true));
-    loop();
+    if (!stopped) loop();
   }
   const cancelRecord = () => recorder?.(true);
   document.addEventListener("visibilitychange", () => { if (document.hidden && recorder) { cancelRecord(); toast(L("ساخت ویدیو متوقف شد؛ صفحه باید باز بماند", "Video export stopped: keep this page open")); } });
@@ -111,7 +129,7 @@ const Studio = (() => {
       <label>${L("متن", "Text")}<textarea id="stext" rows="3" dir="auto"></textarea></label><label>${L("امضا", "Signature")}<input id="ssign" dir="ltr"></label>
       <div class="row"><button class="act primary" id="simg">${L("ذخیره / اشتراک تصویر", "Save / share image")}</button></div>
       <div class="row vid"><label>${L("از ثانیه", "From (s)")}<input type="number" id="sfrom" min="0" step="1"></label><label>${L("مدت", "Length (s)")}<input type="number" id="slen" min="3" max="90" value="15"></label><button class="act primary" id="svid">${L("ساخت ویدیو استوری", "Make story video")}</button></div>
-      <div class="bar" hidden id="sbar"><i></i></div><button class="act danger" id="sstop" hidden>${L("لغو", "Cancel")}</button></div></div>`, { wide: true, onClose: () => { alive = false; cancelRecord(); Player.stop(); } });
+      </div></div>`, { wide: true, onClose: () => { alive = false; cancelRecord(); Player.stop(); } });
     let alive = true, busy = false;
     const c = $("sc");
     const save = () => { const { text, cover, photo, title, artist, ratio: r, ...keep } = o; store.put("story", { ...keep, ratio: r }); };
@@ -181,20 +199,19 @@ const Studio = (() => {
     $("svid").onclick = async () => {
       if (!p?.media) return toast(L("برای ویدیو اول یک فایل صدا باز کن", "Open an audio file first"));
       const start = clamp(+$("sfrom").value || 0, 0, Math.max(0, p.dur - 1)), end = Math.min(p.dur, start + clamp(+$("slen").value || 15, 3, 90));
-      busy = true; $("svid").disabled = true; $("sbar").hidden = $("sstop").hidden = false; toast(L("تا پایان ساخت، صفحه را باز نگه دار", "Keep this page open until it finishes"));
-      const done = () => { busy = false; if (alive) { $("svid").disabled = false; $("sbar").hidden = $("sstop").hidden = true; } };
-      await record(c, start, end, time => paint(performance.now() / 1000, time), (blob, ext) => { done(); if (blob) result(blob, `avanevis-story-${stamp()}.${ext}`); }, k => $("sbar").firstChild.style.width = k * 100 + "%");
+      busy = true; $("svid").disabled = true;
+      const done = () => { busy = false; if (alive) $("svid").disabled = false; };
+      await record(c, start, end, time => paint(performance.now() / 1000, time), (blob, ext, meta) => { done(); if (blob) result(blob, `avanevis-story-${stamp()}.${ext}`, meta); });
     };
-    $("sstop").onclick = cancelRecord;
     requestAnimationFrame(frame);
   }
   // a finished video: saved or shared by a fresh tap (browsers only allow sharing from one)
-  function result(blob, name) {
+  function result(blob, name, meta) {
     const u = URL.createObjectURL(blob);
     const box = document.createElement("div"); box.className = "result";
-    box.innerHTML = `<div><video src="${u}" controls playsinline></video><div class="row"><button class="act primary" data-a="save">${L("ذخیره", "Save")}</button><button class="act" data-a="share">${L("اشتراک‌گذاری", "Share")}</button><button class="act" data-a="x">${L("بستن", "Close")}</button></div></div>`;
+    box.innerHTML = `<div class="panel"><h3>${ic("check")}${L("ویدیو آماده شد", "Your video is ready")}</h3><video src="${u}" controls playsinline></video><div class="mt-grid">${[[L("مدت", "Length"), mmss(meta.len)], [L("حجم", "Size"), size(blob.size)], [L("کیفیت", "Resolution"), meta.width + "×" + meta.height], [L("قالب", "Format"), name.split(".").pop().toUpperCase()], [L("زمان ساخت", "Export time"), mmss(meta.took)]].map(([a, v]) => `<div><small>${a}</small><span dir="ltr">${v}</span></div>`).join("")}</div><div class="row"><button class="act primary" data-a="save">${L("ذخیره", "Save")}</button><button class="act" data-a="share">${L("اشتراک‌گذاری", "Share")}</button><button class="act" data-a="x">${L("بستن", "Close")}</button></div></div>`;
     document.body.append(box); celebrate();
-    box.onclick = e => { const a = e.target.dataset.a; if (a === "save") download(blob, name); else if (a === "share") shareFile(blob, name); else if (a === "x") { box.remove(); URL.revokeObjectURL(u); } };
+    box.onclick = e => { const a = e.target.closest("[data-a]")?.dataset.a; if (a === "save") download(blob, name); else if (a === "share") shareFile(blob, name); else if (a === "x") { box.remove(); URL.revokeObjectURL(u); } };
   }
 
   /* ---------- video subtitle studio ---------- */
@@ -251,17 +268,17 @@ const Studio = (() => {
     const o = { ...SUB, ...store.json("substyle", {}) };
     const range = (id, label, min, max, step = 1) => `<label>${label}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}"></label>`;
     const color = (id, label) => `<label>${label}<input type="color" id="${id}"></label>`;
-    const b = sheet(L("زیرنویس فیلم", "Video subtitles"), `<div class="studio"><div class="preview"><canvas id="vc"></canvas><div class="row"><button class="act" id="vplay">▶ ❚❚</button><input type="range" id="vseek" dir="ltr" min="0" step="0.05"><span id="vtime" dir="ltr"></span></div></div><div class="controls">
+    const b = sheet(L("زیرنویس فیلم", "Video subtitles"), `<div class="studio"><div class="preview"><canvas id="vc"></canvas><div class="row"><button class="pb" id="vplay">${ic("play")}</button><input type="range" id="vseek" dir="ltr" min="0" step="0.05"><span id="vtime" dir="ltr"></span></div></div><div class="controls">
       <h4>${L("قالب‌های آماده", "Presets")}</h4><div class="chips">${SUBPRE.map((x, i) => `<button class="chip" data-pre="${i}">${L(x[0], x[1])}</button>`).join("")}</div>
       <div class="grid2">${color("v_color", L("رنگ متن", "Text"))}${color("v_hi", L("رنگ کلمه‌ی جاری", "Current word"))}${color("v_outline", L("رنگ دور متن", "Outline"))}${color("v_box", L("رنگ کادر", "Box"))}</div>
       ${range("v_size", L("اندازه", "Size"), 2.5, 12, .1)}${range("v_ow", L("ضخامت دور متن", "Outline width"), 0, 14)}${range("v_boxA", L("تیرگی کادر", "Box opacity"), 0, 1, .05)}${range("v_pos", L("جای زیرنویس (بالا ← پایین)", "Position (top → bottom)"), 6, 96)}${range("v_words", L("کلمه در هر نما", "Words at a time"), 1, 16)}
       <div class="grid2"><label>${L("ضخامت قلم", "Weight")}<select id="v_weight"><option value="400">${L("معمولی", "Regular")}</option><option value="500">${L("متوسط", "Medium")}</option><option value="800">${L("ضخیم", "Bold")}</option><option value="900">${L("خیلی ضخیم", "Black")}</option></select></label>
       <label>${L("انیمیشن", "Animation")}<select id="v_anim"><option value="none">${L("بدون", "None")}</option><option value="fade">${L("محو", "Fade")}</option><option value="pop">${L("پرشی", "Pop")}</option><option value="slide">${L("از پایین", "Slide")}</option></select></label></div>
       <label class="opt"><input type="checkbox" id="v_karaoke">${L("رنگی شدن کلمه‌ی جاری", "Highlight the spoken word")}</label><label class="opt"><input type="checkbox" id="v_shadow">${L("سایه", "Shadow")}</label>
-      <div class="row"><button class="act" id="vlines">✏️ ${L("ویرایش خط‌ها و زمان‌ها", "Edit lines and timing")}</button><button class="act" id="vsrt">SRT</button><button class="act" id="vvtt">VTT</button></div>
+      <div class="row"><button class="act" id="vlines">${ic("edit")}${L("ویرایش خط‌ها و زمان‌ها", "Edit lines and timing")}</button><button class="act" id="vsrt">SRT</button><button class="act" id="vvtt">VTT</button></div>
       <button class="act primary wide" id="vburn">${L("ساخت فیلم با زیرنویس", "Export video with subtitles")}</button>
-      <p class="hint">${L("ساخت فیلم به اندازه‌ی مدت خود فیلم طول می‌کشد؛ صفحه را باز نگه دار.", "Export takes as long as the video; keep this page open.")}</p>
-      <div class="bar" hidden id="vbar"><i></i></div><button class="act danger" id="vstop" hidden>${L("لغو", "Cancel")}</button></div></div>`, { wide: true, onClose: () => { alive = false; cancelRecord(); Player.stop(); } });
+      <p class="hint">${L("طول فیلم", "Length")}: <span dir="ltr">${mmss(p.dur)}</span> · ${L("زمان ساخت تقریباً همین‌قدر است", "export takes about as long")}</p>
+      </div></div>`, { wide: true, onClose: () => { alive = false; cancelRecord(); Player.stop(); } });
     let alive = true, busy = false, list = chunks(o.words);
     const el = Player.el, c = $("vc");
     function paint(t) {
@@ -284,19 +301,18 @@ const Studio = (() => {
     $("vvtt").onclick = () => download(new Blob([Export.vtt(Doc.segments)], { type: "text/vtt" }), "subtitle.vtt");
     $("vburn").onclick = async () => {
       if (!el.videoWidth) return toast(L("تصویر این فیلم در مرورگر تو باز نمی‌شود", "This browser cannot show this video"));
-      busy = true; $("vburn").disabled = true; $("vbar").hidden = $("vstop").hidden = false;
-      const done = () => { busy = false; if (alive) { $("vburn").disabled = false; $("vbar").hidden = $("vstop").hidden = true; } };
-      await record(c, 0, Player.duration, paint, (blob, ext) => { done(); if (blob) result(blob, `avanevis-subtitled-${stamp()}.${ext}`); }, k => $("vbar").firstChild.style.width = k * 100 + "%");
+      busy = true; $("vburn").disabled = true;
+      const done = () => { busy = false; if (alive) $("vburn").disabled = false; };
+      await record(c, 0, Player.duration, paint, (blob, ext, meta) => { done(); if (blob) result(blob, `avanevis-subtitled-${stamp()}.${ext}`, meta); });
     };
-    $("vstop").onclick = cancelRecord;
     requestAnimationFrame(frame);
   }
   /* ---------- subtitle lines and timing ---------- */
   function lines(at = 0) {
     if (!Export.need()) return;
-    const b = sheet(L("ویرایشگر زیرنویس", "Subtitle editor"), `<div class="row"><button class="act" data-shift="-0.2">${L("همه ۰٫۲ ثانیه زودتر", "All 0.2 s earlier")}</button><button class="act" data-shift="0.2">${L("همه ۰٫۲ ثانیه دیرتر", "All 0.2 s later")}</button>${Doc.project.type === "video" ? `<button class="act primary" id="lback">🎬 ${L("برگشت به فیلم", "Back to video")}</button>` : ""}</div><div class="list" id="sl"></div>`, { wide: true });
-    const show = () => $("sl").innerHTML = Doc.segments.map((s, i) => `<div class="line" data-i="${i}"><div class="row"><button class="ic sm" data-a="play">▶</button><input type="number" step="0.1" min="0" data-k="start" value="${s.start.toFixed(2)}"><input type="number" step="0.1" min="0" data-k="end" value="${s.end.toFixed(2)}">
-      <button class="ic sm" data-a="split" title="${L("دو نیم کردن", "Split")}">✂</button><button class="ic sm" data-a="merge" title="${L("چسباندن به بعدی", "Merge with next")}">⤵</button><button class="ic sm" data-a="add" title="${L("خط جدید بعد از این", "Add a line after")}">+</button><button class="ic sm" data-a="del">🗑</button></div><textarea rows="2" dir="auto" data-k="text">${esc(s.text)}</textarea></div>`).join("");
+    const b = sheet(L("ویرایشگر زیرنویس", "Subtitle editor"), `<div class="row"><button class="act" data-shift="-0.2">${L("همه ۰٫۲ ثانیه زودتر", "All 0.2 s earlier")}</button><button class="act" data-shift="0.2">${L("همه ۰٫۲ ثانیه دیرتر", "All 0.2 s later")}</button>${Doc.project.type === "video" ? `<button class="act primary" id="lback">${ic("film")}${L("برگشت به فیلم", "Back to video")}</button>` : ""}</div><div class="list" id="sl"></div>`, { wide: true });
+    const show = () => $("sl").innerHTML = Doc.segments.map((s, i) => `<div class="line" data-i="${i}"><div class="row"><button class="ic sm" data-a="play">${ic("play")}</button><input type="number" step="0.1" min="0" data-k="start" value="${s.start.toFixed(2)}"><input type="number" step="0.1" min="0" data-k="end" value="${s.end.toFixed(2)}">
+      <button class="ic sm" data-a="split" title="${L("دو نیم کردن", "Split")}">${ic("cut")}</button><button class="ic sm" data-a="merge" title="${L("چسباندن به بعدی", "Merge with next")}">${ic("merge")}</button><button class="ic sm" data-a="add" title="${L("خط جدید بعد از این", "Add a line after")}">${ic("plus")}</button><button class="ic sm" data-a="del">${ic("trash")}</button></div><textarea rows="2" dir="auto" data-k="text">${esc(s.text)}</textarea></div>`).join("");
     const retime = (s, start, end) => { const k = (end - start) / Math.max(.01, s.end - s.start); s.words.forEach(w => { w.s = start + (w.s - s.start) * k; w.e = start + (w.e - s.start) * k; }); s.start = start; s.end = end; };
     const make = (text, start, end) => { const s = { id: uid(), start, end, words: [], text: "", para: false, hl: false }; Doc.setText(s, text); return s; };
     b.onchange = e => {
@@ -306,9 +322,9 @@ const Studio = (() => {
     };
     b.onclick = e => {
       if (e.target.closest("#lback")) { closeSheet(); return subtitles(); }
-      const sh = +e.target.dataset.shift;
+      const sh = +e.target.closest("[data-shift]")?.dataset.shift;
       if (sh) { Doc.change(() => Doc.segments.forEach(s => retime(s, Math.max(0, s.start + sh), Math.max(.1, s.end + sh)))); return show(); }
-      const a = e.target.dataset.a; if (!a) return;
+      const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
       const i = +e.target.closest(".line").dataset.i, segs = Doc.segments, s = segs[i];
       if (a === "play") return Player.repeatSegment(s);
       Doc.change(() => {

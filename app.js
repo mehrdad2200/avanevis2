@@ -86,10 +86,20 @@ async function boot() {
   worker.postMessage({ type: "init", wasm, vad, para, mt, threads: n, helper }, [wasm, vad].concat(para ? [para] : [], mt ? [mt] : []));
   return done;
 }
-function progress(text, a, b) {
-  $("dl").hidden = false; $("dlText").textContent = text;
-  $("dlNum").textContent = b ? `${num(a / 1e6)} / ${num(b / 1e6)} MB` : "";
-  $("dlBar").style.width = b ? Math.min(100, 100 * a / b) + "%" : "100%";
+let dlm = null;
+function progress(text, a, b, phase = text) {
+  dlm ||= meter($("dl"));
+  const passed = Math.max(.5, (performance.now() - (progress.t0 || 0)) / 1000);
+  if (progress.phase !== phase) { progress.phase = phase; progress.t0 = performance.now(); }
+  dlm.set({ phase, title: text, k: b ? a / b : null,
+    rows: b ? [[L("دانلود شده", "Downloaded"), size(a)], [L("حجم کل", "Size"), size(b)], [L("سرعت", "Speed"), num(a / 1e6 / passed) + " MB/s"]] : [] });
+}
+function fileProgress(k) {
+  dlm ||= meter($("dl"));
+  const passed = (performance.now() - job.t0) / 1000, len = job.len;
+  dlm.set({ phase: "job" + job.t0, title: L("در حال تبدیل گفتار به متن", "Transcribing") + (job.label ? " · " + job.label : ""), k,
+    rows: [[L("طول صدا", "Audio length"), mmss(len)], [L("پردازش شده", "Processed"), mmss(len * k)],
+      [L("سرعت", "Speed"), passed > 1 && k > 0 ? num(len * k / passed) + "×" : "…"], [L("کلمه‌ی پیدا شده", "Words found"), num(job.words.length)]] });
 }
 function getModel(i) {
   const M = MODELS[i];
@@ -102,7 +112,7 @@ function getModel(i) {
   (async () => {
     try {
       progress(L(`آماده‌سازی مدل ${label}…`, `Preparing the ${label} model…`));
-      const buf = await fetchModel(M.file, M.mb, (a, b) => progress(L(`دانلود مدل ${label}`, `Downloading ${label}`), a, b));
+      const buf = await fetchModel(M.file, M.mb, (a, b) => progress(L(`دانلود مدل ${label}`, `Downloading ${label}`), a, b, "dl" + M.file));
       progress(L(`بارگذاری مدل ${label}…`, `Loading ${label}…`));
       worker.postMessage({ type: "model", file: M.file, buf }, [buf]);
     } catch (err) { $("dl").hidden = true; delete loading[M.file]; item.rej(err); }
@@ -145,7 +155,7 @@ function onWorker(ev) {
     const l = live?.stopped ? live : null;
     if (l) { live = null; l.done(); }
   } else if (m.type === "progress") {
-    if (job) { job.on.pct?.(m.done); status(L("در حال تبدیل… ", "Transcribing… ") + num(Math.round(100 * m.done)) + "%"); progress(job.label, 0, 0); $("dlBar").style.width = 100 * m.done + "%"; }
+    if (job) { job.on.pct?.(m.done); status(L("در حال تبدیل…", "Transcribing…")); fileProgress(m.done); }
   } else if (m.type === "filedone") {
     $("dl").hidden = true; const j = job; job = null; j?.res({ words: j.words, lang: m.lang, speed: 1 / m.rtf });
   }
@@ -157,7 +167,8 @@ async function transcribePcm(x, lang, label = "", on = {}) {
   await getModel(mi);
   const file = MODELS[mi].file, copy = x.slice();
   return new Promise((res, rej) => {
-    job = { words: [], res, rej, label, on };
+    job = { words: [], res, rej, label, on, t0: performance.now(), len: x.length / 16000 };
+    fileProgress(0);
     worker.postMessage({ type: "file", file, x: copy, lang: code(file, lang) }, [copy.buffer]);
   });
 }
@@ -280,7 +291,7 @@ async function startMic(source = "mic") {
     worker.postMessage({ type: "start", file, lang: code(file, lang) });
     started = true; pending.forEach(x => worker.postMessage({ type: "audio", x }, [x.buffer]));
     Doc.clear(); renderLive(l);
-    $("mic").disabled = false; $("orbwrap").classList.add("rec"); $("recbar").hidden = false; $("pause").textContent = L("⏸ مکث", "⏸ Pause");
+    $("mic").disabled = false; $("orbwrap").classList.add("rec"); $("recbar").hidden = false; $("pause").textContent = L("مکث", "Pause"); $("pause").insertAdjacentHTML("afterbegin", ic("pause"));
     status(L("در حال شنیدن… ", "Listening… ") + "(" + langName(lang) + ")");
     navigator.vibrate?.(30);
     navigator.wakeLock?.request("screen").then(w => { if (live === l) l.wake = w; else w.release(); }).catch(() => {});
@@ -289,7 +300,7 @@ async function startMic(source = "mic") {
 function togglePause() {
   if (!live || live.stopped) return;
   live.paused = !live.paused; level = 0;
-  $("pause").textContent = live.paused ? L("▶ ادامه", "▶ Resume") : L("⏸ مکث", "⏸ Pause");
+  $("pause").innerHTML = live.paused ? ic("play") + L("ادامه", "Resume") : ic("pause") + L("مکث", "Pause");
   status(live.paused ? L("مکث", "Paused") : L("در حال شنیدن…", "Listening…"));
   if (live.paused) autosave(live);
 }
@@ -302,7 +313,7 @@ function autosave(l) {
 async function stopMic() {
   const l = live;
   if (!l || l.stopped) return;
-  l.stopped = true; l.mic.close(); level = 0; l.wake?.release();
+  l.stopped = true; l.mic.close(); $("livebox").hidden = true; level = 0; l.wake?.release();
   $("orbwrap").classList.remove("rec"); $("recbar").hidden = true; status(L("در حال نهایی‌کردن…", "Finishing…"));
   const stopped = new Promise(res => l.done = res);
   worker.postMessage({ type: "stop" });
@@ -324,6 +335,7 @@ async function stopMic() {
 }
 function renderLive(l) {
   if (l.cinema) return;
+  queueMicrotask(() => { if (l.stopped) return; const box = $("livebox"); box.hidden = false; box.innerHTML = $("out").innerHTML; box.scrollTop = box.scrollHeight; });
   const join = ws => ws.map((w, i) => (i && !w.join ? " " : "") + esc(w.text)).join("");
   $("out").innerHTML = l.words.length || l.open.length || l.tail.length
     ? `<p class="livep">${join(l.words)} ${join(l.open)} <span class="tail">${join(l.tail)}</span></p>`
@@ -351,12 +363,12 @@ async function addFiles(files) {
   queue.push(...list);
   if (queueRunning) return toast(L("به صف اضافه شد", "Added to the queue"));
   if (live || working) { queue.length = 0; return toast(L("اول کار فعلی را تمام کن", "Finish the current task first")); }
-  queueRunning = true; cancelled = false; $("cancel").hidden = false; setBusy(true); Player.stop();
+  go("home"); $("drop").previousElementSibling.scrollIntoView({ block: "start", behavior: "smooth" }); queueRunning = true; cancelled = false; $("cancel").hidden = false; setBusy(true); Player.stop();
   let ok = 0;
   while (queue.length && !cancelled) {
     const f = queue.shift(), rest = queue.length ? L(` (${num(queue.length)} فایل در صف)`, ` (${queue.length} queued)`) : "";
     try {
-      status(L("خواندن ", "Reading ") + f.name + rest);
+      status(L("خواندن ", "Reading ") + f.name + rest); progress(L("خواندن صدای فایل", "Reading the file") + " · " + f.name, 0, 0, "read" + f.name);
       const tags = await readTags(f), pcm = await decodePcm(f);
       if (cancelled) break;
       const lang = chosen === "auto" ? await detectLang(pcm) : chosen;
@@ -367,7 +379,7 @@ async function addFiles(files) {
     } catch (e) { if (!cancelled) { status(f.name + ": " + e.message); toast(e.message); } $("dl").hidden = true; }
   }
   queueRunning = false; $("cancel").hidden = true; $("dl").hidden = true;
-  if (!cancelled) { setBusy(false); if (ok) { toast(L("متن آماده است ✨", "Your text is ready ✨")); celebrate(); } }
+  if (!cancelled) { setBusy(false); if (ok) { toast(L("متن آماده است", "Your text is ready")); celebrate(); } }
 }
 // recognition of a file runs in one go inside the worker: cancelling restarts the engine
 async function cancelWork() {

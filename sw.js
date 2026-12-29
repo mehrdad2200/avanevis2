@@ -1,6 +1,6 @@
 // Offline app shell, files shared to the app, and the COOP / COEP headers WebAssembly threads need on a static host.
 // Change VERSION after editing any file of the app.
-const VERSION = "avanevis-app-v3";
+const VERSION = "avanevis-app-v4";
 const SHELL = ["./", "index.html", "style.css", "core.js", "models.js", "id3.js", "app.js", "player.js", "doc.js", "export.js", "tools.js", "studio.js", "learn.js", "cinema.js", "main.js",
   "asr-worker.js", "lid-worker.js", "helper-worker.js", "mic-worklet.js", "manifest.webmanifest", "vazirmatn.woff2", "icon-192.png", "icon-512.png",
   "tinyasr.wasm", "tinyasr-mt.wasm", "tinyasr-relaxed.wasm", "tinyasr-mt-relaxed.wasm", "silero_vad.onnx.gz", "tinypar.tpar.gz", "tinylid.bin.gz"];

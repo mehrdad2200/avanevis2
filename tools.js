@@ -55,14 +55,14 @@ const Tools = (() => {
   function fixPersian() {
     if (!Export.need()) return;
     Doc.change(() => Doc.segments.forEach(s => { const t = Doc.applyGlossary(Doc.persianFix(s.text)); if (t !== s.text) Doc.setText(s, t); }));
-    toast(L("اصلاح شد (با ↶ برمی‌گردد)", "Fixed (↶ to undo)"));
+    toast(L("اصلاح شد (دکمه‌ی برگشت آن را برمی‌گرداند)", "Fixed (use undo to revert)"));
   }
   function glossary() {
     const b = sheet(L("واژه‌نامه‌ی شخصی", "Personal glossary"), `<p class="hint">${L("کلمه‌ای که همیشه اشتباه نوشته می‌شود و شکل درستش را بده.", "Words that are often written wrong, and their correct form.")}</p>
       <div class="row"><input id="ga" placeholder="${L("اشتباه", "Wrong")}" dir="auto"><input id="gb" placeholder="${L("درست", "Right")}" dir="auto"><button class="act primary" id="gadd">+</button></div><div class="list" id="gl"></div>`);
-    const show = () => $("gl").innerHTML = Doc.glossary().map(([a, c], i) => `<div class="item"><span dir="auto">${esc(a)} ← ${esc(c)}</span><button class="ic sm" data-i="${i}">🗑</button></div>`).join("");
+    const show = () => $("gl").innerHTML = Doc.glossary().map(([a, c], i) => `<div class="item"><span dir="auto">${esc(a)} ← ${esc(c)}</span><button class="ic sm" data-i="${i}">${ic("trash")}</button></div>`).join("");
     b.querySelector("#gadd").onclick = () => { const a = $("ga").value.trim(); if (!a) return; store.put("glossary", [...Doc.glossary(), [a, $("gb").value.trim()]]); $("ga").value = $("gb").value = ""; show(); };
-    b.querySelector("#gl").onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; const g = Doc.glossary(); g.splice(+i, 1); store.put("glossary", g); show(); };
+    b.querySelector("#gl").onclick = e => { const i = e.target.closest("[data-i]")?.dataset.i; if (i === undefined) return; const g = Doc.glossary(); g.splice(+i, 1); store.put("glossary", g); show(); };
     show();
   }
   async function library() {
@@ -71,10 +71,10 @@ const Tools = (() => {
     const show = () => {
       const q = $("lq").value.toLowerCase();
       const fs = [...new Set(all.map(x => x.folder).filter(Boolean))];
-      $("folders").innerHTML = fs.length ? [["", L("همه", "All")], ...fs.map(f => [f, "📁 " + f])].map(([v, n]) => `<button class="chip${folder === v ? " on" : ""}" data-f="${esc(v)}">${esc(n)}</button>`).join("") : "";
+      $("folders").innerHTML = fs.length ? [["", L("همه", "All")], ...fs.map(f => [f, f])].map(([v, n]) => `<button class="chip${folder === v ? " on" : ""}" data-f="${esc(v)}">${esc(n)}</button>`).join("") : "";
       $("ll").innerHTML = all.filter(x => (!folder || x.folder === folder) && (!q || (x.title + " " + x.tags + " " + x.folder + " " + x.segments.map(s => s.text).join(" ")).toLowerCase().includes(q))).map(x => `<div class="item" data-id="${x.id}">
-        <button class="grow" data-a="open"><span class="clip" dir="auto">${x.type === "video" ? "🎬" : "🎵"} ${esc(x.title)}</span><small>${new Date(x.updated).toLocaleDateString(UI === "en" ? "en" : "fa-IR")} · ${mmss(x.dur)}${x.folder ? " · 📁 " + esc(x.folder) : ""}${x.tags ? " · #" + esc(x.tags) : ""}</small></button>
-        <button class="ic sm" data-a="dir" title="${L("پوشه و برچسب", "Folder and tag")}">📁</button><button class="ic sm" data-a="del" title="${L("حذف", "Delete")}">🗑</button></div>`).join("") || `<p class="hint">${L("هنوز پروژه‌ای نیست.", "No projects yet.")}</p>`;
+        <span class="lead">${ic(x.type === "video" ? "film" : "music")}</span><button class="grow" data-a="open"><span class="clip" dir="auto">${esc(x.title)}</span><small>${new Date(x.updated).toLocaleDateString(UI === "en" ? "en" : "fa-IR")} · ${mmss(x.dur)}${x.folder ? " · " + esc(x.folder) : ""}${x.tags ? " · #" + esc(x.tags) : ""}</small></button>
+        <button class="ic sm" data-a="dir" title="${L("پوشه و برچسب", "Folder and tag")}">${ic("folder")}</button><button class="ic sm" data-a="del" title="${L("حذف", "Delete")}">${ic("trash")}</button></div>`).join("") || `<p class="hint">${L("هنوز پروژه‌ای نیست.", "No projects yet.")}</p>`;
     };
     $("lq").oninput = show;
     b.onclick = async e => {
@@ -104,14 +104,14 @@ const Tools = (() => {
     const b = sheet(L("مدل‌های ذخیره‌شده", "Saved models"), `<p class="hint">${L("هر مدل یک بار دانلود می‌شود و بعد آفلاین کار می‌کند.", "Each model downloads once, then works offline.")}</p><div class="list" id="ml"></div><label class="act wide">${L("وارد کردن فایل مدل (tzf.gz)", "Import a model file (tzf.gz)")}<input type="file" id="im" hidden></label>`);
     const show = async () => {
       const cache = await openCache(), keys = cache ? (await cache.keys()).map(r => decodeURIComponent(r.url.split("/model-cache/")[1])) : [];
-      $("ml").innerHTML = keys.map(k => { const m = MODELS.find(x => x.file === k); return `<div class="item"><span><b>${esc(m ? m.langs.slice(0, 3).map(langName).join("، ") : k)}</b></span><button class="ic sm" data-del="${esc(k)}">🗑</button></div>`; }).join("") || `<p class="hint">${L("هنوز مدلی ذخیره نشده.", "No models saved yet.")}</p>`;
+      $("ml").innerHTML = keys.map(k => { const m = MODELS.find(x => x.file === k); return `<div class="item"><span><b>${esc(m ? m.langs.slice(0, 3).map(langName).join("، ") : k)}</b></span><button class="ic sm" data-del="${esc(k)}">${ic("trash")}</button></div>`; }).join("") || `<p class="hint">${L("هنوز مدلی ذخیره نشده.", "No models saved yet.")}</p>`;
     };
-    b.onclick = async e => { const k = e.target.dataset.del; if (k) { await (await openCache())?.delete(cacheKey(k)); show(); } };
+    b.onclick = async e => { const k = e.target.closest("[data-del]")?.dataset.del; if (k) { await (await openCache())?.delete(cacheKey(k)); show(); } };
     $("im").onchange = async () => {
       const f = $("im").files[0]; if (!f) return;
       const M = MODELS.find(m => f.name.startsWith(m.file));
       if (!M) return toast(L("نام فایل باید مثل fa.tzf.gz باشد", "The file name should look like fa.tzf.gz"));
-      try { await gunzip(await f.arrayBuffer()); await (await openCache()).put(cacheKey(M.file), new Response(f)); toast(L("مدل اضافه شد ✅", "Model added ✅")); show(); }
+      try { await gunzip(await f.arrayBuffer()); await (await openCache()).put(cacheKey(M.file), new Response(f)); toast(L("مدل اضافه شد", "Model added")); show(); }
       catch { toast(L("فایل خراب است یا ذخیره نشد", "Bad file, or it could not be saved")); }
     };
     show();
@@ -120,23 +120,23 @@ const Tools = (() => {
   function lock() {
     const want = store.get("pin"); if (!want) return;
     const el = document.createElement("div"); el.className = "lock";
-    el.innerHTML = `<form><div class="logo"><b></b><b></b><b></b><b></b><b></b></div><h3>${L("رمز را وارد کن", "Enter your passcode")}</h3><input type="password" inputmode="numeric" autocomplete="off"><button class="act primary">${L("ورود", "Unlock")}</button></form>`;
+    el.innerHTML = `<form><div class="logo">${ic("mic")}</div><h3>${L("رمز را وارد کن", "Enter your passcode")}</h3><input type="password" inputmode="numeric" autocomplete="off"><button class="act primary">${L("ورود", "Unlock")}</button></form>`;
     document.body.append(el); $("app").inert = true;
     el.querySelector("form").onsubmit = async e => { e.preventDefault(); const i = el.querySelector("input"); if (await hash(i.value) === want) { el.remove(); $("app").inert = false; } else { i.value = ""; toast(L("رمز درست نیست", "Wrong passcode")); } };
     el.querySelector("input").focus();
   }
   function theme() {
     const r = document.documentElement;
-    r.dataset.theme = store.get("theme", matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-    r.dataset.accent = store.get("accent", "violet");
-    document.querySelector('meta[name="theme-color"]').content = r.dataset.theme === "light" ? "#f4f2fc" : "#07060f";
+    r.dataset.theme = store.get("theme", "light");
+    r.dataset.accent = store.get("accent", "rose");
+    document.querySelector('meta[name="theme-color"]').content = r.dataset.theme === "light" ? "#f4f5f8" : "#0a0c11";
     Player.el && Player.draw();
   }
   function settings() {
     const chk = (id, key, def, label) => `<label class="opt"><input type="checkbox" id="${id}" ${store.get(key, def) === "1" ? "checked" : ""}>${label}</label>`;
-    const b = sheet(L("تنظیمات", "Settings"), `<h4>${L("پوسته‌ی رنگی", "Colour theme")}</h4><div class="chips">${[["violet", L("کهکشان", "Galaxy")], ["neon", L("نئون", "Neon")], ["gold", L("طلایی", "Gold")], ["ocean", L("اقیانوس", "Ocean")], ["rose", L("رز", "Rose")]].map(([k, n]) => `<button class="chip${store.get("accent", "violet") === k ? " on" : ""}" data-ac="${k}">${n}</button>`).join("")}</div>
+    const b = sheet(L("تنظیمات", "Settings"), `<h4>${L("پوسته‌ی رنگی", "Colour theme")}</h4><div class="chips">${[["rose", L("زرشکی", "Crimson")], ["violet", L("بنفش", "Violet")], ["neon", L("زمردی", "Emerald")], ["gold", L("طلایی", "Gold")], ["ocean", L("آبی", "Ocean")]].map(([k, n]) => `<button class="chip${store.get("accent", "rose") === k ? " on" : ""}" data-ac="${k}">${n}</button>`).join("")}</div>
       <h4>${L("زبان برنامه", "App language")}</h4><div class="chips"><button class="chip${UI === "fa" ? " on" : ""}" data-ui="fa">فارسی</button><button class="chip${UI === "en" ? " on" : ""}" data-ui="en">English</button></div>
-      ${chk("o1", "stamps", "1", L("نمایش زمان کنار جمله‌ها", "Show time beside sentences"))}${chk("o2", "voice", "0", L("فرمان صوتی: «نقطه»، «ویرگول»، «علامت سوال»، «خط بعد»", "Voice commands: period, comma, question mark, new line"))}${chk("o3", "fx", "1", L("ذرات نور و جشن", "Light particles and confetti"))}
+      ${chk("o1", "stamps", "1", L("نمایش زمان کنار جمله‌ها", "Show time beside sentences"))}${chk("o2", "voice", "0", L("فرمان صوتی: «نقطه»، «ویرگول»، «علامت سوال»، «خط بعد»", "Voice commands: period, comma, question mark, new line"))}${chk("o3", "fx", "1", L("جشن پایان کار", "Confetti when done"))}
       <h4>${L("قفل برنامه", "App lock")}</h4><div class="row"><input id="pin" type="password" inputmode="numeric" placeholder="${L("رمز جدید (حداقل ۴ رقم)", "New passcode (4+ digits)")}"><button class="act" id="pset">${L("ثبت", "Set")}</button><button class="act danger" id="poff">${L("برداشتن", "Remove")}</button></div>
       <p class="hint">${L("این قفل فقط صفحه را می‌پوشاند و اطلاعات را رمزنگاری نمی‌کند.", "The lock only hides the screen; it does not encrypt your data.")}</p>
       <h4>${L("پشتیبان‌گیری", "Backup")}</h4><div class="row"><button class="act" id="bk">${L("دریافت پشتیبان", "Download backup")}</button><label class="act">${L("بازیابی", "Restore")}<input type="file" id="rs" accept=".json" hidden></label></div>
