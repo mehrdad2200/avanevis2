@@ -11,6 +11,17 @@
   paintIcons(); Player.init(); Doc.init(); Tools.theme();
   $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   go("home");
+  $$("[data-pick]").forEach(i => { i.accept = Media.ACCEPT + ",.srt,.vtt"; i.onchange = () => { const f = [...i.files]; i.value = ""; addFiles(f, { stay: true }); }; });
+  $$("[data-lib]").forEach(b => b.onclick = () => Tools.library());
+  $$("[data-cur]").forEach(e => e.textContent = L("هنوز فایلی باز نیست", "No file open yet"));
+  // a small effect where a button is pressed
+  addEventListener("pointerdown", e => {
+    const t = e.target.closest?.(".act,.item-card,.drop,.chip,.pb,.ic,.side button"); if (!t || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = document.createElement("span"), box = t.getBoundingClientRect(); r.className = "ripple";
+    r.style.left = e.clientX + "px"; r.style.top = e.clientY + "px"; r.style.setProperty("--to", Math.max(box.width, box.height) / 8);
+    document.body.append(r); setTimeout(() => r.remove(), 600);
+  }, { passive: true });
+  Media.clean();
   $("pron").onclick = Learn.pronounce; $("clozeBtn").onclick = Learn.cloze; $("noteBtn").onclick = Learn.notebook;
   $("libBtn2").onclick = () => Tools.library(); $("libBtn3").onclick = () => Tools.library(); $("langBtn2").onclick = () => Tools.languages();
 

@@ -51,52 +51,6 @@ const Studio = (() => {
   }
   const bitmap = blob => blob ? createImageBitmap(blob).catch(() => null) : null;
 
-  /* ---------- recording a canvas (with the player's sound) into a video ---------- */
-  const mime = () => ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find(m => window.MediaRecorder?.isTypeSupported(m));
-  let recorder = null;
-  async function record(canvas, start, end, draw, onDone) {
-    const type = mime();
-    if (!type || !canvas.captureStream) return toast(L("این مرورگر ساخت ویدیو ندارد؛ کروم را امتحان کن", "This browser cannot make videos; try Chrome"));
-    const el = Player.el, graph = Player.audioGraph();
-    el.pause(); el.playbackRate = 1;
-    if (Math.abs(el.currentTime - start) > 0.05) { el.currentTime = start; await new Promise(r => el.addEventListener("seeked", r, { once: true })); }
-    const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...graph.tap.stream.getAudioTracks()]);
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 }), parts = [], ext = type.startsWith("video/mp4") ? "mp4" : "webm";
-    let raf = 0, stopped = false, bytes = 0;
-    const len = end - start, began = performance.now();
-    const box = document.createElement("div"); box.className = "result";
-    box.innerHTML = `<div class="panel"><canvas class="mini"></canvas><div class="meter"></div><p class="hint">${L("خروجی هم‌زمان با پخش ساخته می‌شود؛ صفحه را باز و روشن نگه دار.", "The video is recorded as it plays; keep this page open.")}</p><button class="act danger">${ic("x")}${L("لغو ساخت", "Cancel")}</button></div>`;
-    document.body.append(box);
-    const mini = box.querySelector(".mini"), mg = mini.getContext("2d"), m = meter(box.querySelector(".meter"));
-    mini.width = 360; mini.height = Math.round(360 * canvas.height / canvas.width);
-    let wake = null;
-    navigator.wakeLock?.request("screen").then(w => stopped ? w.release() : wake = w).catch(() => {});
-    const finish = cancel => {
-      if (stopped) return;
-      stopped = true; cancelAnimationFrame(raf); el.pause(); recorder = null; m.stop(); box.remove(); wake?.release();
-      rec.onstop = () => { if (!cancel) onDone(new Blob(parts, { type: type.split(";")[0] }), ext, { len, width: canvas.width, height: canvas.height, took: (performance.now() - began) / 1000 }); else onDone(null); };
-      rec.stop();
-    };
-    box.querySelector("button").onclick = () => finish(true);
-    const loop = () => {
-      draw(el.currentTime);
-      const done = clamp(el.currentTime - start, 0, len);
-      mg.drawImage(canvas, 0, 0, mini.width, mini.height);
-      m.set({ phase: "export", title: L("در حال ساخت ویدیو", "Exporting video"), k: done / len, left: len - done,
-        rows: [[L("ساخته شده", "Done"), mmss(done) + " / " + mmss(len)],
-          ...(bytes ? [[L("حجم فعلی", "Size so far"), size(bytes)], [L("حجم تقریبی نهایی", "Final size (est.)"), done > 2 ? size(bytes / done * len) : "…"]] : []), [L("کیفیت", "Resolution"), canvas.width + "×" + canvas.height],
-          [L("قالب", "Format"), ext.toUpperCase()], [L("فریم", "Frame rate"), "30 fps"]] });
-      if (el.currentTime >= end || el.ended) finish(false); else raf = requestAnimationFrame(loop);
-    };
-    rec.ondataavailable = e => { if (e.data.size) { parts.push(e.data); bytes += e.data.size; } };
-    recorder = finish;
-    draw(start); rec.start(500);
-    await el.play().catch(() => finish(true));
-    if (!stopped) loop();
-  }
-  const cancelRecord = () => recorder?.(true);
-  document.addEventListener("visibilitychange", () => { if (document.hidden && recorder) { cancelRecord(); toast(L("ساخت ویدیو متوقف شد؛ صفحه باید باز بماند", "Video export stopped: keep this page open")); } });
-
   /* ---------- story studio ---------- */
   const SIZES = { story: [1080, 1920], square: [1080, 1080], post: [1080, 1350], wide: [1920, 1080] };
   const PRESETS = [
@@ -128,12 +82,12 @@ const Studio = (() => {
       <label>${L("عنوان", "Title")}<input id="stitle" dir="auto"></label><label>${L("خواننده", "Artist")}<input id="sartist" dir="auto"></label>
       <label>${L("متن", "Text")}<textarea id="stext" rows="3" dir="auto"></textarea></label><label>${L("امضا", "Signature")}<input id="ssign" dir="ltr"></label>
       <div class="row"><button class="act primary" id="simg">${L("ذخیره / اشتراک تصویر", "Save / share image")}</button></div>
-      <div class="row vid"><label>${L("از ثانیه", "From (s)")}<input type="number" id="sfrom" min="0" step="1"></label><label>${L("مدت", "Length (s)")}<input type="number" id="slen" min="3" max="90" value="15"></label><button class="act primary" id="svid">${L("ساخت ویدیو استوری", "Make story video")}</button></div>
-      </div></div>`, { wide: true, onClose: () => { alive = false; cancelRecord(); Player.stop(); } });
-    let alive = true, busy = false;
-    const c = $("sc");
+      <div class="row vid"><label>${L("از ثانیه", "From (s)")}<input type="number" id="sfrom" min="0" step="1"></label><label>${L("مدت", "Length (s)")}<input type="number" id="slen" min="3" max="600" value="15"></label><button class="act primary" id="svid">${L("ساخت ویدیو استوری", "Make story video")}</button></div>
+      </div></div>`, { wide: true, onClose: () => { alive = false; Player.stop(); } });
+    let alive = true;
+    const view = $("sc"), opts = o;
     const save = () => { const { text, cover, photo, title, artist, ratio: r, ...keep } = o; store.put("story", { ...keep, ratio: r }); };
-    function paint(t, time) {
+    function paint(t, time, c = view, o = opts) {
       const [W, H] = SIZES[o.ratio];
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
       const g = c.getContext("2d"); g.save();
@@ -148,7 +102,7 @@ const Studio = (() => {
       };
       g.shadowColor = o.color === "#3b2a14" ? "transparent" : "#0009"; g.shadowBlur = 18; g.textBaseline = "middle";
       const tall = H / W > 1.5, size = o.size * S;
-      const bars = (y, w, h) => { const n = 48, el = Player.el, at = time === null ? 0 : time / (Player.duration || 1); const peaks = p?.peaks || []; for (let i = 0; i < n; i++) { const v = peaks.length ? peaks[Math.floor((time === null ? i / n : clamp(at + (i - n / 2) / 900, 0, .999)) * peaks.length)] : .4; const bh = 8 + v * h * (el.paused ? 1 : .7 + .3 * Math.sin(t * 9 + i)); g.fillStyle = o.accent; rr(g, center - w / 2 + i * w / n, y - bh / 2, w / n * .55, bh, 6); g.fill(); } };
+      const bars = (y, w, h) => { const n = 48, at = time === null ? 0 : time / (p?.dur || 1); const peaks = p?.peaks || []; for (let i = 0; i < n; i++) { const v = peaks.length ? peaks[Math.floor((time === null ? i / n : clamp(at + (i - n / 2) / 900, 0, .999)) * peaks.length)] : .4; const bh = 8 + v * h * (time === null ? 1 : .7 + .3 * Math.sin(t * 9 + i)); g.fillStyle = o.accent; rr(g, center - w / 2 + i * w / n, y - bh / 2, w / n * .55, bh, 6); g.fill(); } };
       if (o.layout === "music") {
         const cs = Math.min(W * (tall ? .66 : .42), H * .36), cy = H * (tall ? .14 : .07);
         g.save(); g.shadowColor = o.accent; g.shadowBlur = 80; g.fillStyle = "#1b1830"; rr(g, center - cs / 2, cy, cs, cs, 48 * S); g.fill(); g.restore();
@@ -182,7 +136,7 @@ const Studio = (() => {
     }
     // while a video plays, the card shows the sentence being said
     const current = time => time === null ? o.text : Doc.segments.find(s => time >= s.start - .1 && time < s.end + .4)?.text || "";
-    const frame = ms => { if (!alive) return; if (!busy) paint(ms / 1000, null); requestAnimationFrame(frame); };
+    const frame = ms => { if (!alive) return; paint(ms / 1000, null); requestAnimationFrame(frame); };
     const sync = () => { $("sratio").value = o.ratio; $("slayout").value = o.layout; $("scolor").value = o.color; $("saccent").value = o.accent; $("ssize").value = o.size; $("stitle").value = o.title; $("sartist").value = o.artist; $("stext").value = o.text; $("ssign").value = o.sign; $$("[data-bg]", b).forEach(x => x.classList.toggle("on", +x.dataset.bg === o.bg)); };
     $$("[data-bg] canvas", b).forEach((cv, i) => { const g = cv.getContext("2d"); g.scale(.05, .05); BG[i][2](g, 1080, 1920, 1, o); });
     $("sfrom").value = Math.floor(startAt);
@@ -195,25 +149,16 @@ const Studio = (() => {
       if (pre) { Object.assign(o, PRESETS[+pre.dataset.pre][2]); save(); sync(); }
     });
     $("sphoto").onchange = async () => { o.photo = await bitmap($("sphoto").files[0]); if (o.bg !== 15) o.bg = 16; sync(); };
-    $("simg").onclick = () => { paint(performance.now() / 1000, null); c.toBlob(x => shareFile(x, `avanevis-story-${stamp()}.png`), "image/png"); };
-    $("svid").onclick = async () => {
+    $("simg").onclick = () => { paint(performance.now() / 1000, null); view.toBlob(x => shareFile(x, `avanevis-story-${stamp()}.png`), "image/png"); };
+    $("svid").onclick = () => {
       if (!p?.media) return toast(L("برای ویدیو اول یک فایل صدا باز کن", "Open an audio file first"));
-      const start = clamp(+$("sfrom").value || 0, 0, Math.max(0, p.dur - 1)), end = Math.min(p.dur, start + clamp(+$("slen").value || 15, 3, 90));
-      busy = true; $("svid").disabled = true;
-      const done = () => { busy = false; if (alive) $("svid").disabled = false; };
-      await record(c, start, end, time => paint(performance.now() / 1000, time), (blob, ext, meta) => { done(); if (blob) result(blob, `avanevis-story-${stamp()}.${ext}`, meta); });
+      const start = clamp(+$("sfrom").value || 0, 0, Math.max(0, p.dur - 1)), end = Math.min(p.dur, start + clamp(+$("slen").value || 15, 3, 600));
+      // the export has its own canvas and a copy of the settings, so the studio can be closed
+      const cv = document.createElement("canvas"), frozen = { ...o };
+      if (Exporter.story({ canvas: cv, file: p.media, start, end, name: `avanevis-story-${stamp()}.mp4`, paint: at => paint(at, at, cv, frozen) })) closeSheet();
     };
     requestAnimationFrame(frame);
   }
-  // a finished video: saved or shared by a fresh tap (browsers only allow sharing from one)
-  function result(blob, name, meta) {
-    const u = URL.createObjectURL(blob);
-    const box = document.createElement("div"); box.className = "result";
-    box.innerHTML = `<div class="panel"><h3>${ic("check")}${L("ویدیو آماده شد", "Your video is ready")}</h3><video src="${u}" controls playsinline></video><div class="mt-grid">${[[L("مدت", "Length"), mmss(meta.len)], [L("حجم", "Size"), size(blob.size)], [L("کیفیت", "Resolution"), meta.width + "×" + meta.height], [L("قالب", "Format"), name.split(".").pop().toUpperCase()], [L("زمان ساخت", "Export time"), mmss(meta.took)]].map(([a, v]) => `<div><small>${a}</small><span dir="ltr">${v}</span></div>`).join("")}</div><div class="row"><button class="act primary" data-a="save">${L("ذخیره", "Save")}</button><button class="act" data-a="share">${L("اشتراک‌گذاری", "Share")}</button><button class="act" data-a="x">${L("بستن", "Close")}</button></div></div>`;
-    document.body.append(box); celebrate();
-    box.onclick = e => { const a = e.target.closest("[data-a]")?.dataset.a; if (a === "save") download(blob, name); else if (a === "share") shareFile(blob, name); else if (a === "x") { box.remove(); URL.revokeObjectURL(u); } };
-  }
-
   /* ---------- video subtitle studio ---------- */
   const SUB = { color: "#ffffff", hi: "#facc15", outline: "#000000", ow: 6, box: "#000000", boxA: 0, size: 5.5, weight: 800, pos: 86, anim: "fade", karaoke: false, words: 8, shadow: true };
   const SUBPRE = [
@@ -223,9 +168,13 @@ const Studio = (() => {
     ["باکس رنگی", "Colour box", { box: "#7c3aed", boxA: .92, ow: 0, shadow: false, anim: "slide" }], ["مینیمال", "Minimal", { ow: 0, weight: 400, size: 4.2, shadow: true, pos: 90 }],
     ["طلایی", "Gold", { color: "#fde68a", hi: "#ffffff", outline: "#713f12", ow: 7, karaoke: true }], ["سفید برعکس", "Inverted", { color: "#111111", box: "#ffffff", boxA: .95, ow: 0, shadow: false }],
   ];
-  function chunks(n) {
+  function chunks(segments, n) {
     const out = [];
-    for (const s of Doc.segments) for (let i = 0; i < s.words.length; i += n) { const w = s.words.slice(i, i + n); out.push({ start: i ? w[0].s : s.start, end: i + n >= s.words.length ? s.end : s.words[i + n].s, words: w }); }
+    for (const s of segments) for (let i = 0, j; i < s.words.length; i = j) {
+      j = i + n;
+      if (n > 3 && s.words.length - j <= 2) j = s.words.length; // no lonely last word on its own line
+      out.push({ start: i ? s.words[i].s : s.start, end: j >= s.words.length ? s.end : s.words[j].s, words: s.words.slice(i, j) });
+    }
     return out;
   }
   function drawSub(g, W, H, t, o, list) {
@@ -234,13 +183,18 @@ const Studio = (() => {
     const size = Math.min(W, H) * o.size / 100, lh = size * 1.6, age = clamp((t - c.start) / .22, 0, 1);
     g.save();
     g.font = `${o.weight} ${size}px ${FONT}`; g.textBaseline = "middle"; g.lineJoin = "round";
-    const dir = c.words.some(w => rtl(w.t)), space = g.measureText(" ").width, lines = [[]];
-    let width = 0;
-    for (const w of c.words) {
+    const dir = c.words.some(w => rtl(w.t)), space = g.measureText(" ").width;
+    let lines = [[]], width = 0;
+    // without word highlighting a whole line is drawn at once, which keeps mixed Persian/Latin in order
+    const items = o.karaoke ? c.words : Doc.textOf(c.words).split("\n").flatMap(l => [...l.split(/\s+/).filter(Boolean).map(t => ({ t })), null]);
+    for (const w of items) {
+      if (!w) { if (lines.at(-1).length) { lines.push([]); width = 0; } continue; }
       const ww = g.measureText(w.t).width;
       if (width + ww > W * .9 && lines.at(-1).length) { lines.push([]); width = 0; }
       lines.at(-1).push({ ...w, width: ww }); width += ww + space;
     }
+    lines = lines.filter(l => l.length);
+    if (!o.karaoke) lines = lines.map(l => { const t = l.map(w => w.t).join(" "); return [{ t, width: g.measureText(t).width }]; });
     const total = lines.length * lh, y0 = clamp(H * o.pos / 100 - total / 2, size * .2, H - total - size * .2);
     if (o.anim !== "none") g.globalAlpha = age;
     if (o.anim === "slide") g.translate(0, (1 - age) * size);
@@ -251,7 +205,7 @@ const Studio = (() => {
       let x = dir ? (W + lw) / 2 : (W - lw) / 2;
       for (const w of line) {
         const said = o.karaoke && t >= w.s && t < w.e + .08;
-        g.direction = rtl(w.t) ? "rtl" : "ltr"; g.textAlign = "center";
+        g.direction = (o.karaoke ? rtl(w.t) : dir) ? "rtl" : "ltr"; g.textAlign = "center";
         const cx = dir ? x - w.width / 2 : x + w.width / 2;
         g.shadowColor = o.shadow ? "#000c" : "transparent"; g.shadowBlur = size * .18; g.shadowOffsetY = o.shadow ? size * .06 : 0;
         if (o.ow > 0) { g.strokeStyle = o.outline; g.lineWidth = o.ow * size / 50; g.strokeText(w.t, cx, y); g.shadowColor = "transparent"; }
@@ -263,7 +217,17 @@ const Studio = (() => {
   }
   async function subtitles() {
     const p = Doc.project;
-    if (!p?.media || p.type !== "video") return toast(L("اول یک فیلم اضافه کن تا متنش ساخته شود", "Add a video first"));
+    if (!p?.media || p.type !== "video") {
+      const s = sheet(L("زیرنویس روی فیلم", "Burn subtitles"), `<p class="hint">${L("یک فیلم باز کن. اگر فایل زیرنویس داری، هر دو را با هم انتخاب کن.", "Open a film. If you have a subtitle file, choose both together.")}</p>
+        <label class="act primary wide">${ic("film")}${L("انتخاب فیلم (و زیرنویس)", "Choose film (and subtitles)")}<input type="file" id="subpick" accept="${Media.ACCEPT},.srt,.vtt" multiple hidden></label>`);
+      $("subpick").onchange = () => {
+        const files = [...$("subpick").files], srt = files.find(f => /\.(srt|vtt)$/i.test(f.name)), film = files.find(f => f !== srt);
+        closeSheet();
+        if (srt && film) { Cinema.open(); Cinema.load(film, srt); }
+        else if (film) addFiles([film], { stay: true, then: subtitles });
+      };
+      return;
+    }
     await document.fonts.load("800 40px Vazirmatn");
     const o = { ...SUB, ...store.json("substyle", {}) };
     const range = (id, label, min, max, step = 1) => `<label>${label}<input type="range" id="${id}" min="${min}" max="${max}" step="${step}"></label>`;
@@ -275,11 +239,10 @@ const Studio = (() => {
       <div class="grid2"><label>${L("ضخامت قلم", "Weight")}<select id="v_weight"><option value="400">${L("معمولی", "Regular")}</option><option value="500">${L("متوسط", "Medium")}</option><option value="800">${L("ضخیم", "Bold")}</option><option value="900">${L("خیلی ضخیم", "Black")}</option></select></label>
       <label>${L("انیمیشن", "Animation")}<select id="v_anim"><option value="none">${L("بدون", "None")}</option><option value="fade">${L("محو", "Fade")}</option><option value="pop">${L("پرشی", "Pop")}</option><option value="slide">${L("از پایین", "Slide")}</option></select></label></div>
       <label class="opt"><input type="checkbox" id="v_karaoke">${L("رنگی شدن کلمه‌ی جاری", "Highlight the spoken word")}</label><label class="opt"><input type="checkbox" id="v_shadow">${L("سایه", "Shadow")}</label>
-      <div class="row"><button class="act" id="vlines">${ic("edit")}${L("ویرایش خط‌ها و زمان‌ها", "Edit lines and timing")}</button><button class="act" id="vsrt">SRT</button><button class="act" id="vvtt">VTT</button></div>
-      <button class="act primary wide" id="vburn">${L("ساخت فیلم با زیرنویس", "Export video with subtitles")}</button>
-      <p class="hint">${L("طول فیلم", "Length")}: <span dir="ltr">${mmss(p.dur)}</span> · ${L("زمان ساخت تقریباً همین‌قدر است", "export takes about as long")}</p>
-      </div></div>`, { wide: true, onClose: () => { alive = false; cancelRecord(); Player.stop(); } });
-    let alive = true, busy = false, list = chunks(o.words);
+      <div class="row"><label class="act">${ic("upload")}${L("وارد کردن SRT", "Import SRT")}<input type="file" id="vimport" accept=".srt,.vtt" hidden></label><button class="act" id="vlines">${ic("edit")}${L("ویرایش خط‌ها و زمان‌ها", "Edit lines and timing")}</button><button class="act" id="vsrt">SRT</button><button class="act" id="vvtt">VTT</button></div>
+      <button class="act primary wide" id="vburn">${ic("export")}${L("خروجی فیلم با زیرنویس", "Export video with subtitles")}</button>
+      </div></div>`, { wide: true, onClose: () => { alive = false; Player.stop(); } });
+    let alive = true, list = chunks(Doc.segments, o.words);
     const el = Player.el, c = $("vc");
     function paint(t) {
       const vw = el.videoWidth || 1280, vh = el.videoHeight || 720, k = Math.min(1, 1920 / Math.max(vw, vh)), W = Math.round(vw * k / 2) * 2, H = Math.round(vh * k / 2) * 2;
@@ -287,10 +250,10 @@ const Studio = (() => {
       const g = c.getContext("2d");
       g.drawImage(el, 0, 0, W, H); drawSub(g, W, H, t, o, list);
     }
-    const frame = () => { if (!alive) return; if (!busy) { paint(el.currentTime); $("vseek").max = Player.duration; if (document.activeElement !== $("vseek")) $("vseek").value = el.currentTime; $("vtime").textContent = mmss(el.currentTime) + " / " + mmss(Player.duration); } requestAnimationFrame(frame); };
+    const frame = () => { if (!alive) return; { paint(el.currentTime); $("vseek").max = Player.duration; if (document.activeElement !== $("vseek")) $("vseek").value = el.currentTime; $("vtime").textContent = mmss(el.currentTime) + " / " + mmss(Player.duration); } requestAnimationFrame(frame); };
     const keys = ["color", "hi", "outline", "box", "size", "ow", "boxA", "pos", "words", "weight", "anim", "karaoke", "shadow"];
     const sync = () => keys.forEach(k => { const i = $("v_" + k); if (i.type === "checkbox") i.checked = o[k]; else i.value = o[k]; });
-    const update = () => { store.put("substyle", o); list = chunks(o.words); };
+    const update = () => { store.put("substyle", o); list = chunks(Doc.segments, o.words); };
     sync();
     keys.forEach(k => $("v_" + k).oninput = () => { const i = $("v_" + k); o[k] = i.type === "checkbox" ? i.checked : ["range"].includes(i.type) || k === "weight" ? +i.value : i.value; update(); });
     b.addEventListener("click", e => { const x = e.target.closest("[data-pre]"); if (x) { Object.assign(o, SUB, SUBPRE[+x.dataset.pre][2]); sync(); update(); } });
@@ -299,11 +262,12 @@ const Studio = (() => {
     $("vlines").onclick = () => lines(el.currentTime);
     $("vsrt").onclick = () => download(new Blob(["\ufeff" + Export.srt(Doc.segments)], { type: "application/x-subrip" }), "subtitle.srt");
     $("vvtt").onclick = () => download(new Blob([Export.vtt(Doc.segments)], { type: "text/vtt" }), "subtitle.vtt");
-    $("vburn").onclick = async () => {
-      if (!el.videoWidth) return toast(L("تصویر این فیلم در مرورگر تو باز نمی‌شود", "This browser cannot show this video"));
-      busy = true; $("vburn").disabled = true;
-      const done = () => { busy = false; if (alive) $("vburn").disabled = false; };
-      await record(c, 0, Player.duration, paint, (blob, ext, meta) => { done(); if (blob) result(blob, `avanevis-subtitled-${stamp()}.${ext}`, meta); });
+    $("vburn").onclick = () => { el.pause(); Exporter.dialog({ file: p.media, cues: style => chunks(Doc.segments, style.words) }); };
+    $("vimport").onchange = async () => {
+      const cues = await Cinema.readSubs($("vimport").files[0]);
+      if (!cues.length) return toast(L("زیرنویسی در این فایل پیدا نشد", "No subtitles found in this file"));
+      Doc.change(() => p.segments = cues.map(c => { const s = { id: uid(), start: c.start, end: c.end, words: [{ t: c.text, s: c.start, e: c.end }], text: "", para: false, hl: false }; Doc.setText(s, c.text.replace(/\n/g, " ")); return s; }));
+      update(); toast(L("زیرنویس وارد شد", "Subtitles imported"));
     };
     requestAnimationFrame(frame);
   }
@@ -326,7 +290,7 @@ const Studio = (() => {
       if (sh) { Doc.change(() => Doc.segments.forEach(s => retime(s, Math.max(0, s.start + sh), Math.max(.1, s.end + sh)))); return show(); }
       const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
       const i = +e.target.closest(".line").dataset.i, segs = Doc.segments, s = segs[i];
-      if (a === "play") return Player.repeatSegment(s);
+      if (a === "play") return Player.playRange(s.start, s.end, false);
       Doc.change(() => {
         if (a === "del") segs.splice(i, 1);
         if (a === "add") segs.splice(i + 1, 0, make("…", s.end, s.end + 1.5));
@@ -341,5 +305,5 @@ const Studio = (() => {
     show();
     $$("#sl .line")[Math.max(0, Doc.segments.findIndex(s => s.end > at))]?.scrollIntoView({ block: "center" });
   }
-  return { story, subtitles, lines, wrap };
+  return { story, subtitles, lines, wrap, drawSub, chunks, SUB, SUBPRE };
 })();

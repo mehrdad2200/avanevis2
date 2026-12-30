@@ -93,12 +93,35 @@ const Tools = (() => {
     };
     show();
   }
+  const busyModels = new Map();
   function languages() {
-    const b = sheet(L("انتخاب زبان گفتار", "Speech language"), `<input type="search" id="ls" placeholder="${L("جستجوی زبان…", "Search languages…")}"><div class="list" id="ll"></div>`);
-    const all = MODELS.flatMap(m => m.langs.map(l => ({ l, mb: m.mb, name: langName(l), own: nativeName(l) }))).sort((a, c) => (c.l === "fa") - (a.l === "fa") || a.name.localeCompare(c.name, UI));
-    const show = () => { const q = $("ls").value.trim().toLowerCase(); $("ll").innerHTML = all.filter(x => !q || (x.name + " " + x.own + " " + x.l).toLowerCase().includes(q)).map(x => `<button class="item${x.l === chosen ? " on" : ""}" data-l="${esc(x.l)}"><span><b>${esc(x.name)}</b><small>${esc(x.own)}</small></span><small>${num(x.mb)} MB</small></button>`).join(""); };
+    const b = sheet(L("زبان گفتار", "Speech language"), `<input type="search" id="ls" placeholder="${L("جستجوی زبان…", "Search languages…")}"><p class="hint">${L("روی زبان بزن تا انتخاب شود؛ با دکمه‌ی دانلود، مدلش را برای استفاده‌ی آفلاین نگه دار.", "Tap a language to use it; download its model to keep it offline.")}</p><div class="list" id="ll"></div>`);
+    const all = MODELS.flatMap(m => m.langs.map(l => ({ l, m, name: langName(l), own: nativeName(l) }))).sort((a, c) => (c.l === "fa") - (a.l === "fa") || a.name.localeCompare(c.name, UI));
+    let have = new Set();
+    const show = async () => {
+      const cache = await openCache();
+      have = new Set(cache ? (await cache.keys()).map(r => decodeURIComponent(r.url.split("/model-cache/")[1])) : []);
+      if (!b.isConnected) return;
+      const q = $("ls").value.trim().toLowerCase();
+      $("ll").innerHTML = all.filter(x => !q || (x.name + " " + x.own + " " + x.l).toLowerCase().includes(q)).map(x => {
+        const k = x.m.file, pct = busyModels.get(k);
+        return `<div class="item${x.l === chosen ? " on" : ""}"><button class="grow" data-l="${esc(x.l)}"><b>${esc(x.name)}</b><small>${esc(x.own)} · ${num(x.m.mb)} MB${have.has(k) ? " · " + L("دانلود شده", "downloaded") : ""}</small></button>
+          ${pct != null ? `<span class="pct">${num(Math.round(pct * 100))}${L("٪", "%")}</span>` : have.has(k) ? `<button class="ic sm ok" data-del="${esc(k)}" title="${L("حذف مدل", "Delete model")}">${ic("trash")}</button>` : `<button class="ic sm" data-get="${esc(k)}" title="${L("دانلود", "Download")}">${ic("download")}</button>`}</div>`;
+      }).join("");
+    };
     $("ls").oninput = show; show();
-    b.onclick = e => { const l = e.target.closest("[data-l]")?.dataset.l; if (l) { setChoice(l); closeSheet(); } };
+    b.onclick = async e => {
+      const l = e.target.closest("[data-l]")?.dataset.l, get = e.target.closest("[data-get]")?.dataset.get, del = e.target.closest("[data-del]")?.dataset.del;
+      if (l) { setChoice(l); closeSheet(); }
+      else if (del) { await (await openCache())?.delete(cacheKey(del)); show(); }
+      else if (get) {
+        busyModels.set(get, 0); show();
+        let last = 0;
+        try { await fetchModel(get, MODELS.find(m => m.file === get).mb, (a, t) => { busyModels.set(get, a / t); if (performance.now() - last > 300) { last = performance.now(); show(); } }); toast(L("مدل دانلود شد", "Model downloaded")); }
+        catch (err) { toast(err.message); }
+        busyModels.delete(get); if (b.isConnected) show();
+      }
+    };
   }
   async function models() {
     const b = sheet(L("مدل‌های ذخیره‌شده", "Saved models"), `<p class="hint">${L("هر مدل یک بار دانلود می‌شود و بعد آفلاین کار می‌کند.", "Each model downloads once, then works offline.")}</p><div class="list" id="ml"></div><label class="act wide">${L("وارد کردن فایل مدل (tzf.gz)", "Import a model file (tzf.gz)")}<input type="file" id="im" hidden></label>`);

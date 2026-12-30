@@ -2,7 +2,7 @@
    resume, lock-screen controls, clip export. GPL-3.0-or-later. */
 "use strict";
 const Player = (() => {
-  let el, url = null, peaks = [], A = null, B = null, loopSent = false, loopSeg = null, skipSil = false, graph = null, dragging = false;
+  let el, url = null, peaks = [], A = null, B = null, loopSent = false, loopSeg = null, once = null, skipSil = false, graph = null, dragging = false;
   const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5];
   const opt = { boost: +store.get("boost", "1"), clean: store.get("clean") === "1", rate: +store.get("rate", "1") };
   const dur = () => isFinite(el.duration) && el.duration ? el.duration : Doc.project?.dur || 0;
@@ -33,7 +33,7 @@ const Player = (() => {
   function load(p) {
     stop();
     if (url) URL.revokeObjectURL(url);
-    url = null; A = B = loopSeg = null; loopSent = false;
+    url = null; stopLoop();
     const box = $("player");
     if (!p?.media) { box.hidden = true; el.removeAttribute("src"); return; }
     box.hidden = false; peaks = p.peaks || [];
@@ -49,7 +49,7 @@ const Player = (() => {
   const play = () => { if (graph) graph.ctx.resume(); return el.play().catch(() => {}); };
   const stop = () => el?.pause();
   const toggle = () => el.paused ? play() : el.pause();
-  const seek = t => { if (!url) return; loopSeg = null; el.currentTime = clamp(t, 0, dur()); draw(); };
+  const seek = t => { if (!url) return; loopSeg = null; once = null; if (A !== null && B !== null && (t < A - 1 || t > B + 1)) { A = B = null; banner(); } el.currentTime = clamp(t, 0, dur()); draw(); };
   const playFrom = t => { seek(t); play(); };
   const skip = d => seek(el.currentTime + d);
   function sentence(dir) {
@@ -59,7 +59,27 @@ const Player = (() => {
     const next = dir > 0 ? s.find(x => x.start > t + 0.1) : [...s].reverse().find(x => x.start < t - 1.2) || s[0];
     if (next) { playFrom(next.start); if (loopSent) loopSeg = next; }
   }
-  function repeatSegment(seg) { loopSent = true; $("loopS").classList.add("on"); playFrom(seg.start); loopSeg = seg; }
+  // a visible bar says what is repeating, with a button that stops it
+  function banner() {
+    let el_ = $("loopbar");
+    const on = loopSent || A !== null && B !== null;
+    $("loopS")?.classList.toggle("on", loopSent);
+    if (!on) return el_?.remove();
+    if (!el_) { el_ = document.createElement("div"); el_.id = "loopbar"; el_.className = "loopbar"; document.body.append(el_); }
+    const what = loopSent ? (loopSeg ? mmss(loopSeg.start) + " – " + mmss(loopSeg.end) : L("جمله‌به‌جمله", "each sentence")) : mmss(A) + " – " + mmss(B);
+    el_.innerHTML = `${ic("repeat")}<span>${L("در حال تکرار", "Repeating")} <b dir="ltr">${what}</b></span><button class="act">${ic("x")}${L("لغو تکرار", "Stop")}</button>`;
+    el_.querySelector("button").onclick = () => { stopLoop(); stop(); draw(); };
+  }
+  function stopLoop() { A = B = loopSeg = once = null; loopSent = false; banner(); }
+  function repeatSegment(seg) {
+    if (loopSent && loopSeg && loopSeg.id === seg.id) { stopLoop(); return stop(); }
+    A = B = null; loopSent = true; playFrom(seg.start); loopSeg = seg; banner();
+  }
+  function playRange(a, b, loop) {
+    stopLoop(); playFrom(a);
+    if (loop) { A = a; B = b; banner(); } else once = b;
+    draw();
+  }
   function draw() {
     const c = $("wave"); if (!c || !el) return;
     const w = c.width = Math.max(100, c.clientWidth * devicePixelRatio), h = c.height = c.clientHeight * devicePixelRatio, g = c.getContext("2d");
@@ -86,17 +106,14 @@ const Player = (() => {
     if (note === null) return;
     Doc.project.marks.push({ t: el.currentTime, note }); Doc.project.marks.sort((a, b) => a.t - b.t); Doc.save(); marks(); draw();
   }
-  async function cut() {
+  function cut() {
     if (A === null || B === null) return toast(L("اول ابتدا (A) و انتها (B) را مشخص کن", "Set A and B first"));
-    try {
-      const ctx = new AudioContext(), buf = await ctx.decodeAudioData(await Doc.project.media.arrayBuffer()); ctx.close();
-      const ch = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i).slice(Math.floor(A * buf.sampleRate), Math.floor(B * buf.sampleRate)));
-      shareFile(wav(ch[0], buf.sampleRate, ch), `avanevis-clip-${stamp()}.wav`);
-    } catch { toast(L("برش این فایل ممکن نشد", "Could not cut this file")); }
+    Exporter.dialog({ file: Doc.project.media, start: A, end: B, kind: "audio" });
   }
   function tick() {
     const t = el.currentTime;
-    if (A !== null && B !== null && t >= B) el.currentTime = A;
+    if (once !== null && t >= once) { once = null; el.pause(); }
+    else if (A !== null && B !== null && t >= B) el.currentTime = A;
     else if (loopSent) {
       loopSeg ||= Doc.segments.find(s => t >= s.start && t < s.end + 0.2) || null;
       if (loopSeg && (t >= loopSeg.end + 0.15 || el.ended)) { el.currentTime = loopSeg.start; play(); }
@@ -131,10 +148,10 @@ const Player = (() => {
     $("clean").classList.toggle("on", opt.clean);
     $("clean").onclick = () => { opt.clean = !opt.clean; store.set("clean", opt.clean ? "1" : "0"); $("clean").classList.toggle("on", opt.clean); audioGraph(); apply(); };
     el.addEventListener("play", () => { if (opt.boost > 1 || opt.clean) audioGraph(); });
-    $("setA").onclick = () => { A = el.currentTime; B = null; draw(); toast("A = " + mmss(A)); };
-    $("setB").onclick = () => { if (A === null || el.currentTime <= A + 0.2) return toast(L("اول A را جلوتر از B بگذار", "Set A before B")); B = el.currentTime; el.currentTime = A; play(); };
-    $("noAB").onclick = () => { A = B = null; draw(); };
-    $("loopS").onclick = () => { loopSent = !loopSent; loopSeg = null; $("loopS").classList.toggle("on", loopSent); };
+    $("setA").onclick = () => { stopLoop(); A = el.currentTime; draw(); toast("A = " + mmss(A)); };
+    $("setB").onclick = () => { if (A === null || el.currentTime <= A + 0.2) return toast(L("اول A را جلوتر از B بگذار", "Set A before B")); B = el.currentTime; el.currentTime = A; banner(); play(); };
+    $("noAB").onclick = () => { stopLoop(); draw(); };
+    $("loopS").onclick = () => { const on = !loopSent; stopLoop(); loopSent = on; banner(); };
     $("skipSil").onclick = () => { skipSil = !skipSil; $("skipSil").classList.toggle("on", skipSil); };
     $("mark").onclick = addMark;
     $("cut").onclick = cut;
@@ -148,5 +165,5 @@ const Player = (() => {
       set("previoustrack", () => sentence(-1)); set("nexttrack", () => sentence(1)); set("seekto", d => seek(d.seekTime));
     }
   }
-  return { init, load, play, stop, toggle, seek, playFrom, skip, sentence, repeatSegment, draw, marks, peaksOf, audioGraph, get el() { return el; }, get duration() { return dur(); } };
+  return { init, load, play, stop, toggle, seek, playFrom, skip, sentence, repeatSegment, playRange, stopLoop, draw, marks, peaksOf, audioGraph, get el() { return el; }, get duration() { return dur(); } };
 })();

@@ -59,13 +59,15 @@
     <label class="drop" id="drop">
       <span class="tile"><i data-ic="upload"></i></span>
       <span class="grow"><b data-en="Add music, audio or video">افزودن آهنگ، صدا یا فیلم</b><small data-en="One or many; choose or drop them here">یک یا چند فایل؛ انتخاب کن یا اینجا رها کن</small></span>
-      <input type="file" id="file" accept="audio/*,video/*" multiple disabled>
+      <input type="file" id="file" accept="audio/*,video/*,.mkv,.avi,.mov,.m4v,.flv,.wmv,.ts,.mpg,.mpeg,.3gp,.vob,.mka,.ac3,.dts,.amr,.wma,.opus,.flac" multiple disabled>
     </label>
     <button class="item-card" id="sys"><span class="tile"><i data-ic="monitor"></i></span><span class="grow"><b data-en="Record system audio">ضبط صدای سیستم</b><small data-en="Sound of a tab or the whole computer">صدای یک تب یا کل کامپیوتر</small></span><i class="go" data-ic="chev"></i></button>
   </section>
 
   <section class="view" data-view="text">
     <header class="vh"><span class="kicker"><i data-ic="text"></i><span data-en="Text and player">متن و پخش</span></span><h1 data-en="Your text">متن تو</h1><p data-en="Play, edit and export">پخش، ویرایش و خروجی</p></header>
+    <div class="filebar"><span class="tile"><i data-ic="music"></i></span><span class="grow"><small data-en="Open file">فایل باز</small><b data-cur></b></span>
+      <label class="act primary"><i data-ic="upload"></i><span data-en="Open">باز کردن</span><input type="file" data-pick multiple hidden></label><button class="act" data-lib data-ic="folder" title="کتابخانه" aria-label="کتابخانه" data-en-title="Library"></button></div>
     <div class="empty-state"><i data-ic="text"></i><b data-en="No text yet">هنوز متنی نیست</b><p data-en="Record, add a file or open a project from the library">صدا ضبط کن، فایل اضافه کن یا یک پروژه از کتابخانه باز کن</p>
       <div class="row"><button class="act primary" data-go="home"><i data-ic="mic"></i><span data-en="Start">شروع تبدیل</span></button><button class="act" id="libBtn2"><i data-ic="folder"></i><span data-en="Library">کتابخانه</span></button></div></div>
       <section class="card" id="card">
@@ -99,7 +101,7 @@
       <h2 data-en="Text">متن</h2><span id="count" class="count"></span>
       <div class="tools">
         <button class="pb" id="edit" title="ویرایش متن" aria-label="ویرایش متن" data-en-title="Edit text" data-ic="edit"></button><button class="pb" id="undo" title="برگشت" aria-label="برگشت" data-en-title="Undo" data-ic="undo"></button><button class="pb" id="redo" title="تکرار" aria-label="تکرار" data-en-title="Redo" data-ic="redo"></button><button class="pb" id="find" title="جستجو و جایگزینی" aria-label="جستجو و جایگزینی" data-en-title="Find and replace" data-ic="search"></button>
-        <button class="pb" id="fix" title="اصلاح نیم‌فاصله و حروف" aria-label="اصلاح نیم‌فاصله و حروف" data-en-title="Fix Persian spacing" data-ic="wand"></button><button class="pb" id="gloss" title="واژه‌نامه" aria-label="واژه‌نامه" data-en-title="Glossary" data-ic="book"></button><button class="pb" id="vocabMode" title="افزودن لغت" aria-label="افزودن لغت" data-en-title="Add words" data-ic="addword"></button>
+        <button class="pb" id="fix" title="اصلاح نیم‌فاصله و حروف" aria-label="اصلاح نیم‌فاصله و حروف" data-en-title="Fix Persian spacing" data-ic="wand"></button><button class="pb" id="gloss" title="واژه‌نامه" aria-label="واژه‌نامه" data-en-title="Glossary" data-ic="book"></button><button class="pb" id="rangeBtn" data-ic="range" title="انتخاب بازه" aria-label="انتخاب بازه" data-en-title="Select a range"></button><button class="pb" id="vocabMode" title="افزودن لغت" aria-label="افزودن لغت" data-en-title="Add words" data-ic="addword"></button>
         <button class="pb" id="smaller" title="قلم کوچک‌تر" aria-label="قلم کوچک‌تر" data-en-title="Smaller text" dir="ltr">A−</button><button class="pb" id="bigger" title="قلم بزرگ‌تر" aria-label="قلم بزرگ‌تر" data-en-title="Larger text" dir="ltr">A+</button><button class="pb" id="full" title="تمام‌صفحه" aria-label="تمام‌صفحه" data-en-title="Full screen" data-ic="expand"></button>
       </div>
     </div>
@@ -113,6 +115,8 @@
 
   <section class="view" data-view="studio">
     <header class="vh"><span class="kicker"><i data-ic="clap"></i><span data-en="Studio">استودیو</span></span><h1 data-en="Film, story and subtitles">فیلم، استوری و زیرنویس</h1><p data-en="Video tools and exports">ابزارهای تصویر و خروجی ویدیو</p></header>
+    <div class="filebar"><span class="tile"><i data-ic="music"></i></span><span class="grow"><small data-en="Open file">فایل باز</small><b data-cur></b></span>
+      <label class="act primary"><i data-ic="upload"></i><span data-en="Open">باز کردن</span><input type="file" data-pick multiple hidden></label><button class="act" data-lib data-ic="folder" title="کتابخانه" aria-label="کتابخانه" data-en-title="Library"></button></div>
     <h3 data-en="Watch" class="group">تماشا</h3>
     <div class="stack"><button class="item-card" id="cineBtn"><span class="tile"><i data-ic="film"></i></span><span class="grow"><b data-en="Film player with subtitles">پخش فیلم با زیرنویس</b><small data-en="Drop a film, subtitles appear while it plays">فیلم را رها کن، حین پخش زیرنویس می‌گیری</small></span><i class="go" data-ic="chev"></i></button></div>
     <h3 data-en="Create" class="group">ساختن</h3>
@@ -127,6 +131,8 @@
 
   <section class="view" data-view="tools">
     <header class="vh"><span class="kicker"><i data-ic="tools"></i><span data-en="Tools">ابزارها</span></span><h1 data-en="Text and learning tools">ابزارهای متن و یادگیری</h1><p data-en="They work on the open project">روی متن پروژه‌ی باز کار می‌کنند</p></header>
+    <div class="filebar"><span class="tile"><i data-ic="music"></i></span><span class="grow"><small data-en="Open file">فایل باز</small><b data-cur></b></span>
+      <label class="act primary"><i data-ic="upload"></i><span data-en="Open">باز کردن</span><input type="file" data-pick multiple hidden></label><button class="act" data-lib data-ic="folder" title="کتابخانه" aria-label="کتابخانه" data-en-title="Library"></button></div>
     <h3 data-en="Text" class="group">متن</h3>
     <div class="stack">
     <button class="item-card" id="smart"><span class="tile"><i data-ic="spark"></i></span><span class="grow"><b data-en="Summary and keywords">خلاصه و کلمات کلیدی</b><small data-en="With speech statistics">به‌همراه آمار گفتار</small></span><i class="go" data-ic="chev"></i></button>
@@ -161,7 +167,9 @@
 <script src="core.js"></script>
 <script src="models.js"></script>
 <script src="id3.js"></script>
+<script src="media.js"></script>
 <script src="app.js"></script>
+<script src="exporter.js"></script>
 <script src="player.js"></script>
 <script src="doc.js"></script>
 <script src="export.js"></script>

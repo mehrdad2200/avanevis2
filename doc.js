@@ -47,7 +47,7 @@ const Doc = (() => {
   const glossary = () => store.json("glossary", []);
   const applyGlossary = t => glossary().reduce((s, [a, b]) => a ? s.split(a).join(b) : s, t);
 
-  async function create({ words, lang, media, pcm, title, tags = {} }) {
+  async function create({ words, lang, media, pcm, peaks, dur, title, tags = {} }) {
     const segs = segment(words);
     for (const s of segs) {
       let t = s.text;
@@ -58,7 +58,7 @@ const Doc = (() => {
     const type = media.type.startsWith("video") || /\.(mp4|mov|mkv)$/i.test(media.name || "") ? "video" : "audio";
     const { cover, ...meta } = tags;
     const project = { id: uid(), title, created: Date.now(), updated: Date.now(), folder: "", tags: "", lang, type, media, mediaName: media.name || "recording.wav",
-      segments: segs.filter(s => s.text), peaks: Player.peaksOf(pcm), dur: pcm.length / 16000, pos: 0, marks: [], meta, cover: cover || null };
+      segments: segs.filter(s => s.text), peaks: peaks || Player.peaksOf(pcm), dur: dur || pcm.length / 16000, pos: 0, marks: [], meta, cover: cover || null };
     open(project);
     await persist();
     return project;
@@ -67,13 +67,17 @@ const Doc = (() => {
     if (!p) return;
     p.updated = Date.now();
     try { await idb("projects", "readwrite", s => s.put(p)); store.set("last", p.id); }
-    catch { toast(L("ذخیره نشد؛ حافظه‌ی دستگاه پر است", "Could not save; storage is full")); }
+    catch {
+      // a very large film may not fit: keep at least the text
+      try { await idb("projects", "readwrite", s => s.put({ ...p, media: null })); store.set("last", p.id); toast(L("متن ذخیره شد؛ خود فیلم برای ذخیره بزرگ است", "Text saved; the film is too large to keep")); }
+      catch { toast(L("ذخیره نشد؛ حافظه‌ی دستگاه پر است", "Could not save; storage is full")); }
+    }
   }
   const save = () => { clearTimeout(saveT); saveT = setTimeout(persist, 700); };
   function open(project) {
     if (p && saveT) { clearTimeout(saveT); persist(); }
     p = project; undo = []; redo = []; now = null;
-    Player.load(p); render(); document.body.classList.toggle("has-doc", !!p); if (p && window.appReady) go("text"); $("title").value = p?.title || ""; $("title").hidden = !p;
+    Player.load(p); render(); document.body.classList.toggle("has-doc", !!p); if (p && window.appReady && !stayView) go("text"); $$("[data-cur]").forEach(e => e.textContent = p?.title || L("هنوز فایلی باز نیست", "No file open yet")); endSelect(); $("title").value = p?.title || ""; $("title").hidden = !p;
     $("meta").innerHTML = p && (p.meta?.title || p.cover) ? `${p.cover ? `<img alt="" src="${URL.createObjectURL(p.cover)}">` : `<span class=disc>${ic("music")}</span>`}<div><b>${esc(p.meta.title || p.title)}</b><small>${esc([p.meta.artist, p.meta.album, p.meta.year].filter(Boolean).join(" · "))}</small>${p.meta.lyrics ? `<button class="act" id="useLyrics">${L("استفاده از متن ترانه‌ی داخل فایل", "Use the lyrics stored in the file")}</button>` : ""}</div>` : "";
     if ($("useLyrics")) $("useLyrics").onclick = () => {
       const lines = p.meta.lyrics.split(/[\r\n]+/).map(x => x.trim()).filter(Boolean), step = p.dur / (lines.length || 1);
@@ -84,6 +88,7 @@ const Doc = (() => {
   const snapshot = () => JSON.stringify(p.segments);
   function change(fn) {
     if (!p) return;
+    endSelect();
     undo.push(snapshot()); if (undo.length > 100) undo.shift(); redo = [];
     fn(); render(); save();
   }
@@ -122,12 +127,48 @@ const Doc = (() => {
     if (v.length && !u.voice) toast(L("صدای این زبان روی دستگاه تو نصب نیست", "No voice for this language on your device"));
     speechSynthesis.speak(u);
   }
+  /* pick a range of sentences: tap the first, then the last */
+  let picking = false, range = null;
+  function endSelect() { picking = false; range = null; $("selbar")?.remove(); $("rangeBtn")?.classList.remove("on"); $$("#out .seg.sel").forEach(e => e.classList.remove("sel")); }
+  function mark(i) {
+    range = !range || range[1] !== null ? [i, null] : [Math.min(range[0], i), Math.max(range[0], i)];
+    const [a, b] = range;
+    $$("#out .seg").forEach(e => { const k = +e.dataset.i; e.classList.toggle("sel", k >= a && k <= (b ?? a)); });
+    bar();
+  }
+  const picked = () => range ? p.segments.slice(range[0], (range[1] ?? range[0]) + 1) : [];
+  function bar() {
+    let el = $("selbar");
+    if (!el) { el = document.createElement("div"); el.id = "selbar"; el.className = "selbar"; $("card").append(el); }
+    const s = picked(), a = s[0]?.start, b = s.at(-1)?.end;
+    const acts = [["play", "play", L("پخش", "Play")], ["loop", "repeat", L("تکرار", "Loop")], ["copy", "copy", L("کپی", "Copy")], ["srt", "cc", "SRT"], ["audio", "download", L("برش صدا", "Cut sound")], ["story", "image", L("استوری", "Story")]];
+    if (p.type === "video") acts.push(["video", "film", L("خروجی فیلم", "Export video")]);
+    el.innerHTML = `<div class="sel-head"><b>${s.length ? mmss(a) + " – " + mmss(b) : L("اولین جمله را بزن", "Tap the first sentence")}</b><small>${range && range[1] === null ? L("حالا آخرین جمله را بزن", "now tap the last one") : s.length ? num(s.length) + L(" جمله", " sentences") : ""}</small><button class="ic sm" data-r="x">${ic("x")}</button></div>
+      ${s.length ? `<div class="sel-acts">${acts.map(([k, i, n]) => `<button class="act" data-r="${k}">${ic(i)}${n}</button>`).join("")}</div>` : ""}`;
+    el.onclick = e => {
+      const k = e.target.closest("[data-r]")?.dataset.r; if (!k) return;
+      if (k === "x") return endSelect();
+      const text = s.map(x => x.text).join(" ");
+      if (k === "play" || k === "loop") { if (!p.media) return toast(L("فایلی نیست", "No file")); Player.playRange(a, b, k === "loop"); }
+      else if (k === "copy") copyText(text);
+      else if (k === "srt") download(new Blob(["\ufeff" + Export.srt(s.map(x => ({ ...x, start: x.start - a, end: x.end - a })))], { type: "application/x-subrip" }), "range.srt");
+      else if (k === "story") Studio.story(text, a);
+      else if (k === "audio") Exporter.dialog({ file: p.media, start: a, end: b, kind: "audio" });
+      else if (k === "video") Exporter.dialog({ file: p.media, start: a, end: b, cues: style => Studio.chunks(p.segments, style.words) });
+    };
+  }
   function init() {
+    $("rangeBtn").onclick = () => {
+      if (!p?.segments.length) return toast(L("هنوز متنی نیست", "No text yet"));
+      if (picking) return endSelect();
+      picking = true; $("rangeBtn").classList.add("on"); bar();
+    };
     const out = $("out");
     out.addEventListener("click", e => {
       if (!p) return;
       const row = e.target.closest(".seg"); if (!row) return;
       const s = p.segments[+row.dataset.i], a = e.target.closest("[data-a]")?.dataset.a;
+      if (picking) return mark(+row.dataset.i);
       if (a === "play") Player.playFrom(s.start);
       else if (a === "hl") change(() => s.hl = !s.hl);
       else if (a === "rep") Player.repeatSegment(s);

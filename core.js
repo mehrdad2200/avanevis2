@@ -43,6 +43,7 @@ async function copyText(text) {
 }
 
 const ICONS = {
+  range: '<path d="M5 4v16M19 4v16M9 12h6M11 9.5 8.500 12l2.500 2.500M13 9.5l2.500 2.500-2.500 2.500"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/>',
   text: '<path d="M5 6h14M5 10h14M5 14h10M5 18h7"/>',
   clap: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="m3.500 9 2-5 15.500 2.500-.5 2.500M9 4.700 11.500 9M14.500 5.600 17 9"/>',

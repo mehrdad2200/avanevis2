@@ -333,3 +333,61 @@ button.item:hover, .item.on { border-color: var(--a); }
 .cine-bar .row select { padding: 6px; }
 @media (max-width: 420px) { .cine-bar .pb { min-width: 32px; padding: 0 5px; } .cine-bar .pb.play { width: 48px; height: 48px; } .cine-time { font-size: 11px; white-space: nowrap; } }
 .line input { width: 62px; }
+
+/* ---------- export dock ---------- */
+.dock { position: fixed; z-index: 22; inset-inline: 10px; bottom: calc(env(safe-area-inset-bottom) + 76px); max-width: 520px; margin-inline: auto; padding: 8px; border-radius: 20px; background: var(--surface); color: var(--text); border: 1px solid var(--line); box-shadow: var(--sh3); animation: rise .4s cubic-bezier(.2,.9,.3,1.3) both; }
+.dock-bar { display: flex; align-items: center; gap: 10px; }
+.dock-bar .grow { flex: 1; min-width: 0; text-align: start; background: none; border: 0; color: inherit; cursor: pointer; }
+.dock-bar .grow b, .dock-bar .grow small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.dock-bar .grow small { color: var(--text2); font-size: 11.5px; }
+.ring-p { --k: 0; flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: radial-gradient(closest-side, var(--surface) 76%, transparent 78%), conic-gradient(var(--b) calc(var(--k) * 360deg), var(--soft) 0); }
+.ring-p span { font-size: 11px; font-weight: 800; color: var(--text); }
+.dock-more { max-height: 46dvh; overflow-y: auto; }
+.dock-more canvas { display: block; max-width: 100%; max-height: 24dvh; margin: 8px auto 0; border-radius: 12px; }
+.dock-more canvas[width="0"] { display: none; }
+@media (min-width: 900px) { .dock { bottom: 16px; } }
+.opt-group h4 { margin-top: 12px; }
+.row.range { align-items: center; justify-content: center; }
+.row.range input { width: 110px; text-align: center; }
+.cine-export { margin: 4px 12px; }
+
+/* ---------- open-file bar, ranges, loop ---------- */
+.filebar { display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh1, 0 4px 14px rgba(0,0,0,.06)); }
+.filebar .grow { flex: 1; min-width: 0; }
+.filebar small { display: block; font-size: 11px; color: var(--text2); }
+.filebar b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.seg.sel { background: color-mix(in srgb, var(--b) 14%, transparent); box-shadow: inset 0 0 0 2px var(--b); border-radius: 12px; }
+#rangeBtn.on { background: var(--b); color: #fff; }
+.selbar { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 78px); z-index: 6; margin: 10px; padding: 10px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh3); animation: rise .3s both; }
+.sel-head { display: flex; align-items: center; gap: 10px; }
+.sel-head small { flex: 1; color: var(--text2); }
+.sel-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.loopbar { position: fixed; z-index: 21; top: calc(env(safe-area-inset-top) + 8px); inset-inline: 10px; max-width: 440px; margin-inline: auto; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: var(--surface); color: var(--text); border: 2px solid var(--b); box-shadow: var(--sh3); font-size: 13px; animation: drop-in .35s cubic-bezier(.2,.9,.3,1.3) both; }
+.loopbar > svg { animation: spin 2.4s linear infinite; color: var(--b); }
+.loopbar span { flex: 1; }
+.item .grow { background: none; border: 0; color: inherit; text-align: start; cursor: pointer; flex: 1; }
+.item .pct { font-size: 12px; font-weight: 800; color: var(--b); }
+.item .ic.ok { color: var(--b); }
+
+/* ---------- motion ---------- */
+@keyframes drop-in { from { opacity: 0; transform: translateY(-30px) scale(.9); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes enter { from { opacity: 0; transform: translateY(22px) scale(.97); filter: blur(6px); } }
+@keyframes float { 50% { transform: translate(6vw, 5vh) scale(1.15); } }
+@keyframes sheen { from { transform: translateX(-160%) skewX(-18deg); } 55%, to { transform: translateX(320%) skewX(-18deg); } }
+@keyframes flow { to { background-position: 200% 0; } }
+body::before, body::after { content: ""; position: fixed; z-index: -1; width: 52vmax; height: 52vmax; border-radius: 50%; pointer-events: none; opacity: .16; filter: blur(70px); animation: float 17s ease-in-out infinite; }
+body::before { top: -20vmax; inset-inline-start: -18vmax; background: var(--a); }
+body::after { bottom: -22vmax; inset-inline-end: -20vmax; background: var(--c); animation-delay: -8s; animation-direction: reverse; }
+.view > * { animation: enter .55s cubic-bezier(.2,.8,.25,1) backwards; }
+.view > :nth-child(2) { animation-delay: .06s; } .view > :nth-child(3) { animation-delay: .12s; } .view > :nth-child(4) { animation-delay: .18s; } .view > :nth-child(5) { animation-delay: .24s; } .view > :nth-child(n+6) { animation-delay: .3s; }
+.item-card, .tile, .chip, .act, .drop { transition: transform .25s cubic-bezier(.2,.9,.3,1.5), box-shadow .25s, border-color .25s, background-color .25s; }
+@media (hover: hover) { .item-card:hover { transform: translateY(-4px); box-shadow: var(--sh3); } .item-card:hover .tile { transform: rotate(-8deg) scale(1.12); } .act:hover { transform: translateY(-2px); } }
+.item-card:active, .act:active, .chip:active { transform: scale(.95); }
+.act.primary { position: relative; overflow: hidden; }
+.act.primary::after { content: ""; position: absolute; inset: 0; width: 35%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: sheen 3.6s ease-in-out infinite; pointer-events: none; }
+.side button.on svg { animation: pop-ic .45s cubic-bezier(.2,.9,.3,1.8); }
+@keyframes pop-ic { 40% { transform: translateY(-5px) scale(1.25); } }
+.ripple { position: fixed; z-index: 40; width: 8px; height: 8px; margin: -4px; border-radius: 50%; pointer-events: none; background: color-mix(in srgb, var(--b) 45%, transparent); animation: ripple .6s ease-out forwards; }
+@keyframes ripple { to { transform: scale(var(--to, 12)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
